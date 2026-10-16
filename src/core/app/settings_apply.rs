@@ -249,6 +249,11 @@ impl App {
             self.user_config.behavior.default_sort_recently_played = v.clone();
           }
         }
+        "behavior.playlist_sort" => {
+          if let SettingValue::Cycle(v, _) = &setting.value {
+            self.user_config.behavior.playlist_sort = v.clone();
+          }
+        }
         "behavior.sidebar_position" => {
           if let SettingValue::Cycle(v, _) = &setting.value {
             self.user_config.behavior.sidebar_position = v.clone();
@@ -1077,6 +1082,20 @@ mod tests {
     )];
     app.apply_settings_changes();
     assert_eq!(app.user_config.behavior.like_animation_frames, 1);
+  }
+
+  #[test]
+  fn playlist_sort_cycle_setting_applies_to_user_config() {
+    let mut app = make_app_simple();
+    assert_eq!(app.user_config.behavior.playlist_sort, "date_added");
+
+    app.settings_items = vec![setting(
+      "behavior.playlist_sort",
+      SettingValue::Cycle("name".to_string(), &["date_added", "name"]),
+    )];
+    app.apply_settings_changes();
+
+    assert_eq!(app.user_config.behavior.playlist_sort, "name");
   }
 
   #[test]

@@ -117,18 +117,40 @@ impl App {
       .nth(display_index)
   }
 
+  /// Lowercased display name used to sort a display item: a playlist's own
+  /// name, or a folder's name (so `behavior.playlist_sort = "name"` without
+  /// `group_folders_first` intermixes folders and playlists alphabetically,
+  /// like a file browser). The community pin is never sorted (it is injected
+  /// after sorting, below) so its arm is unreachable in practice.
+  fn playlist_display_item_sort_name(&self, item: &PlaylistFolderItem) -> String {
+    match item {
+      PlaylistFolderItem::Folder(folder) => folder.name.to_lowercase(),
+      PlaylistFolderItem::Playlist { index, .. } => self
+        .all_playlists
+        .get(*index)
+        .map(|p| p.name.to_lowercase())
+        .unwrap_or_default(),
+      PlaylistFolderItem::CommunityPin => String::new(),
+    }
+  }
+
   /// Get visible playlist items in the current folder (used by UI rendering).
   ///
   /// Single source of truth for the visible order: rendering and index-based
   /// selection (keyboard + mouse) both go through it, so they can never
-  /// disagree. When `group_folders_first` is set, folders are hoisted to the
-  /// top via a stable sort, preserving each group's relative order.
+  /// disagree. Sorted in ascending priority so each stable sort's ties
+  /// resolve to the previous step's order: first `behavior.playlist_sort`
+  /// (name, case-insensitive) over the fetched order, then
+  /// `group_folders_first` hoisting folders above that sorted order.
   pub fn get_playlist_display_items(&self) -> Vec<&PlaylistFolderItem> {
     let mut items: Vec<&PlaylistFolderItem> = self
       .playlist_folder_items
       .iter()
       .filter(|item| self.is_playlist_item_visible_in_current_folder(item))
       .collect();
+    if self.user_config.behavior.playlist_sort == "name" {
+      items.sort_by_key(|item| self.playlist_display_item_sort_name(item));
+    }
     if self.user_config.behavior.group_folders_first {
       items.sort_by_key(|item| !matches!(item, PlaylistFolderItem::Folder(_)));
     }
@@ -235,6 +257,81 @@ mod tests {
       app.get_playlist_display_item_at(0),
       Some(PlaylistFolderItem::Folder(_))
     ));
+  }
+
+  #[test]
+  fn playlist_sort_by_name_is_case_insensitive_and_intermixes_folders_when_ungrouped() {
+    fn folder(name: &str) -> PlaylistFolderItem {
+      PlaylistFolderItem::Folder(PlaylistFolder {
+        name: name.to_string(),
+        current_id: 0,
+        target_id: 1,
+      })
+    }
+    fn playlist(index: usize) -> PlaylistFolderItem {
+      PlaylistFolderItem::Playlist {
+        index,
+        current_id: 0,
+      }
+    }
+    let mut app = App {
+      all_playlists: vec![
+        playlist_info("p0", "zebra", "me", false),
+        playlist_info("p1", "Apple", "me", false),
+      ],
+      playlist_folder_items: vec![playlist(0), folder("Mango"), playlist(1)],
+      ..Default::default()
+    };
+    app.user_config.behavior.pin_community_playlist = false;
+    app.user_config.behavior.playlist_sort = "name".to_string();
+
+    let names = |app: &App| -> Vec<String> {
+      app
+        .get_playlist_display_items()
+        .iter()
+        .map(|i| match i {
+          PlaylistFolderItem::Folder(f) => f.name.clone(),
+          PlaylistFolderItem::Playlist { index, .. } => app.all_playlists[*index].name.clone(),
+          PlaylistFolderItem::CommunityPin => "C".to_string(),
+        })
+        .collect()
+    };
+    // Ungrouped: folder and playlists sort together, case-insensitively.
+    assert_eq!(names(&app), vec!["Apple", "Mango", "zebra"]);
+
+    // Grouped: the folder still floats first, but each group keeps the
+    // alphabetical order the earlier (lower-priority) sort established.
+    app.user_config.behavior.group_folders_first = true;
+    assert_eq!(names(&app), vec!["Mango", "Apple", "zebra"]);
+  }
+
+  #[test]
+  fn playlist_sort_defaults_to_the_fetched_order() {
+    fn playlist(index: usize) -> PlaylistFolderItem {
+      PlaylistFolderItem::Playlist {
+        index,
+        current_id: 0,
+      }
+    }
+    let app = App {
+      all_playlists: vec![
+        playlist_info("p0", "zebra", "me", false),
+        playlist_info("p1", "Apple", "me", false),
+      ],
+      playlist_folder_items: vec![playlist(0), playlist(1)],
+      ..Default::default()
+    };
+    // Default `playlist_sort` is "date_added": the fetched order is untouched.
+    assert_eq!(app.user_config.behavior.playlist_sort, "date_added");
+    let names: Vec<String> = app
+      .get_playlist_display_items()
+      .iter()
+      .filter_map(|i| match i {
+        PlaylistFolderItem::Playlist { index, .. } => Some(app.all_playlists[*index].name.clone()),
+        _ => None,
+      })
+      .collect();
+    assert_eq!(names, vec!["zebra", "Apple"]);
   }
 
   #[test]

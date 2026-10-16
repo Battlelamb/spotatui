@@ -102,6 +102,7 @@ pub(crate) fn setting_requirement(id: &str) -> Requirement {
     | "behavior.default_sort_saved_artists"
     | "behavior.default_sort_recently_played"
     | "behavior.pin_community_playlist"
+    | "behavior.playlist_sort"
     | "behavior.liked_icon"
     | "behavior.episode_played_icon"
     | "behavior.enable_streaming"
@@ -164,6 +165,8 @@ const RECENTLY_PLAYED_SORT_SETTING_OPTIONS: &[&str] = &[
   "album",
   "album:desc",
 ];
+
+const PLAYLIST_SORT_SETTING_OPTIONS: &[&str] = &["date_added", "name"];
 
 const SIDEBAR_POSITION_SETTING_OPTIONS: &[&str] = &["left", "right", "hidden"];
 
@@ -489,6 +492,16 @@ impl App {
           value: SettingValue::Cycle(
             self.user_config.behavior.default_sort_recently_played.clone(),
             RECENTLY_PLAYED_SORT_SETTING_OPTIONS,
+          ),
+        },
+        SettingItem {
+          id: "behavior.playlist_sort".to_string(),
+          name: "Playlist Sidebar Sort".to_string(),
+          description: "Order playlists in the sidebar by name, or leave the fetched order"
+            .to_string(),
+          value: SettingValue::Cycle(
+            self.user_config.behavior.playlist_sort.clone(),
+            PLAYLIST_SORT_SETTING_OPTIONS,
           ),
         },
         SettingItem {
@@ -1327,6 +1340,7 @@ mod tests {
     let mut app = App::default();
     app.load_settings_for_category();
     assert!(!offered(&app, "behavior.default_sort_saved_albums"));
+    assert!(!offered(&app, "behavior.playlist_sort"));
     assert!(offered(&app, "behavior.default_sort_playlist_tracks"));
     assert!(app.setting_offered(&app.settings_items[app.view.settings_selected_index]));
 
@@ -1339,6 +1353,24 @@ mod tests {
     app.load_settings_for_category();
     app.spotify_connected = true;
     assert!(offered(&app, "behavior.default_sort_saved_albums"));
+    assert!(offered(&app, "behavior.playlist_sort"));
+  }
+
+  #[test]
+  fn playlist_sort_row_cycles_between_date_added_and_name() {
+    let mut app = App::default_connected();
+    app.load_settings_for_category();
+
+    let item = app
+      .settings_items
+      .iter()
+      .find(|item| item.id == "behavior.playlist_sort")
+      .expect("playlist_sort row");
+    assert!(matches!(
+      &item.value,
+      SettingValue::Cycle(current, options)
+        if current == "date_added" && *options == PLAYLIST_SORT_SETTING_OPTIONS
+    ));
   }
 
   #[test]

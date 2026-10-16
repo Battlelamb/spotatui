@@ -662,6 +662,9 @@ pub struct BehaviorConfigString {
   pub default_sort_saved_albums: Option<String>,
   pub default_sort_saved_artists: Option<String>,
   pub default_sort_recently_played: Option<String>,
+  /// Sidebar order for the Spotify playlist list itself (not its tracks):
+  /// `date_added` (the fetched order, unchanged) or `name`.
+  pub playlist_sort: Option<String>,
   // --- Phase 6: layout arrangement ---
   pub sidebar_position: Option<String>,
   pub playbar_position: Option<String>,
@@ -867,6 +870,9 @@ pub struct BehaviorConfig {
   pub default_sort_saved_albums: String,
   pub default_sort_saved_artists: String,
   pub default_sort_recently_played: String,
+  /// Sidebar order for the Spotify playlist list itself: `"date_added"`
+  /// (the fetched order, unchanged) or `"name"`.
+  pub playlist_sort: String,
   // --- Phase 6: layout arrangement ---
   pub sidebar_position: String,
   pub playbar_position: String,
@@ -1325,6 +1331,7 @@ impl UserConfig {
         default_sort_saved_albums: "default".to_string(),
         default_sort_saved_artists: "default".to_string(),
         default_sort_recently_played: "default".to_string(),
+        playlist_sort: "date_added".to_string(),
         // --- Phase 6: layout arrangement ---
         sidebar_position: "left".to_string(),
         playbar_position: "bottom".to_string(),
@@ -2091,6 +2098,15 @@ impl UserConfig {
       crate::core::sort::SortContext::RecentlyPlayed,
       "default_sort_recently_played",
     );
+    if let Some(sort) = behavior_config.playlist_sort {
+      let sort = sort.trim().to_string();
+      match sort.as_str() {
+        "date_added" | "name" => self.behavior.playlist_sort = sort,
+        _ => log::warn!(
+          "[config] playlist_sort '{sort}' is invalid (expected date_added|name); using date_added"
+        ),
+      }
+    }
 
     // ===== Phase 6: layout arrangement =====
     if let Some(pos) = behavior_config.sidebar_position {
@@ -2429,6 +2445,7 @@ impl UserConfig {
       default_sort_saved_albums: Some(self.behavior.default_sort_saved_albums.clone()),
       default_sort_saved_artists: Some(self.behavior.default_sort_saved_artists.clone()),
       default_sort_recently_played: Some(self.behavior.default_sort_recently_played.clone()),
+      playlist_sort: Some(self.behavior.playlist_sort.clone()),
       sidebar_position: Some(self.behavior.sidebar_position.clone()),
       playbar_position: Some(self.behavior.playbar_position.clone()),
       sidebar_width_percent: self.behavior.sidebar_width_percent,
@@ -3853,6 +3870,37 @@ playbar_control_labels:
       .behavior
       .playbar_control_labels
       .contains_key("bogus_key"));
+  }
+
+  #[test]
+  fn playlist_sort_accepts_its_two_valid_values() {
+    use super::{BehaviorConfigString, UserConfig};
+
+    for value in ["date_added", "name"] {
+      let behavior: BehaviorConfigString =
+        serde_yaml::from_str(&format!("playlist_sort: \"{value}\"")).unwrap();
+      let mut config = UserConfig::new();
+      config.load_behaviorconfig(behavior).unwrap();
+      assert_eq!(config.behavior.playlist_sort, value);
+    }
+  }
+
+  #[test]
+  fn playlist_sort_falls_back_to_date_added_on_an_invalid_value() {
+    use super::{BehaviorConfigString, UserConfig};
+
+    let behavior: BehaviorConfigString =
+      serde_yaml::from_str("playlist_sort: \"recently_played\"").unwrap();
+    let mut config = UserConfig::new();
+    let defaults = UserConfig::new();
+
+    config.load_behaviorconfig(behavior).unwrap();
+
+    assert_eq!(
+      config.behavior.playlist_sort,
+      defaults.behavior.playlist_sort
+    );
+    assert_eq!(config.behavior.playlist_sort, "date_added");
   }
 
   #[test]
