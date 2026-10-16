@@ -172,13 +172,21 @@ pub fn draw_help_menu(f: &mut Frame<'_>, app: &App) {
       .collect()
   };
 
+  // A 94-row help table only shows ~13 rows on a 60x20 terminal with no
+  // indication more exist; name the visible range out of the total so a
+  // narrow terminal is not mistaken for the whole list.
+  let title = if model.rows.is_empty() {
+    "Help".to_string()
+  } else {
+    format!("Help ({end}/{})", model.rows.len())
+  };
   let help_menu = Table::new(rows, &[Constraint::Percentage(100)])
     .header(Row::new([header.as_str()]))
     .block(
       Block::default()
         .borders(Borders::ALL)
         .style(help_menu_style)
-        .title(Span::styled("Help", help_menu_style))
+        .title(Span::styled(title, help_menu_style))
         .border_style(help_menu_style),
     )
     .style(help_menu_style);
@@ -230,18 +238,19 @@ mod help_menu_tests {
   use ratatui::{backend::TestBackend, Terminal};
 
   fn rendered_help(app: &mut App) -> String {
-    app.view.size = crate::core::geometry::Viewport {
-      width: 100,
-      height: 30,
-    };
+    rendered_help_at(app, 100, 30)
+  }
+
+  fn rendered_help_at(app: &mut App, width: u16, height: u16) -> String {
+    app.view.size = crate::core::geometry::Viewport { width, height };
     ensure_help_menu_model(app);
-    let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal.draw(|f| draw_help_menu(f, app)).unwrap();
     let buffer = terminal.backend().buffer();
 
-    (0..30)
+    (0..height)
       .map(|y| {
-        (0..100)
+        (0..width)
           .filter_map(|x| buffer.cell((x, y)).map(|cell| cell.symbol().to_string()))
           .collect::<String>()
       })
@@ -348,6 +357,71 @@ mod help_menu_tests {
     assert!(rendered.contains("No help rows match 'not-a-real-help-row'"));
     assert!(rendered.contains("matches for 'not-a-real-help-row' (0)"));
     assert!(rendered.contains("<Esc>: clear filter"));
+  }
+
+  /// At 60x20 only a fraction of the help rows fit, with no indicator that
+  /// more exist below. The title must now name the visible range out of the
+  /// total at every size, not only when there happens to be room for a
+  /// separate status line.
+  #[test]
+  fn help_menu_title_shows_a_scroll_position_indicator_on_a_narrow_terminal() {
+    let mut app = App::default();
+    let rendered = rendered_help_at(&mut app, 60, 20);
+    let total = app.view.help_menu_model.as_ref().unwrap().rows.len();
+
+    assert!(
+      total > 12,
+      "fixture should have more help rows than fit on a 60x20 terminal, has {total}"
+    );
+    assert!(
+      rendered.contains(&format!("Help (12/{total})")),
+      "title should name the visible range out of the total: {rendered}"
+    );
+  }
+
+  /// Scrolling down must move the indicator's numerator, not just the rows.
+  #[test]
+  fn help_menu_scroll_indicator_advances_with_the_offset() {
+    let mut app = App::default();
+    app.view.help_menu_offset = 10;
+    let rendered = rendered_help_at(&mut app, 60, 20);
+    let total = app.view.help_menu_model.as_ref().unwrap().rows.len();
+
+    assert!(
+      rendered.contains(&format!("Help (22/{total})")),
+      "scrolling 10 rows down should move the indicator's end to 10+12: {rendered}"
+    );
+  }
+
+  /// On a terminal tall enough to fit every row, the indicator still shows
+  /// (end == total) rather than disappearing - "at every size" per the fix.
+  #[test]
+  fn help_menu_title_shows_the_full_count_when_everything_fits() {
+    let mut app = App::default();
+    let rendered = rendered_help_at(&mut app, 200, 100);
+    let total = app.view.help_menu_model.as_ref().unwrap().rows.len();
+
+    assert!(
+      rendered.contains(&format!("Help ({total}/{total})")),
+      "a fully-visible list should still show end == total: {rendered}"
+    );
+  }
+
+  /// An empty, filtered-to-nothing list has no range to show.
+  #[test]
+  fn help_menu_title_has_no_indicator_when_filtered_to_nothing() {
+    let mut app = App::default();
+    app.view.help_filter = "not-a-real-help-row".to_string();
+    let rendered = rendered_help(&mut app);
+
+    assert!(
+      rendered.contains("Help"),
+      "the bare title should still render: {rendered}"
+    );
+    assert!(
+      !rendered.contains("Help ("),
+      "an empty filtered list has no range to show: {rendered}"
+    );
   }
 }
 
