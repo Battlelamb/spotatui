@@ -28,6 +28,7 @@ use unicode_width::UnicodeWidthStr;
 
 use super::util::{
   create_artist_string, display_track_progress, get_color, get_track_progress_percentage,
+  truncate_text,
 };
 
 const PLAYBAR_CONTROLS: [PlaybarControl; 8] = [
@@ -1572,13 +1573,24 @@ pub fn draw_playbar(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
         RepeatState::Track => "Track",
         RepeatState::Context => "All",
       };
-      let title = format!(
-        "Ready   ({} | Shuffle: {:-3} | Repeat: {:-5} | Volume: {:-2}%)",
-        current_playback_context.device.name,
+      // Device name is the only unbounded part of this title, so it is the
+      // one truncated with an ellipsis when the terminal is too narrow -
+      // Shuffle/Repeat/Volume stay visible instead of being clipped off the
+      // end silently.
+      let suffix = format!(
+        " | Shuffle: {:-3} | Repeat: {:-5} | Volume: {:-2}%)",
         shuffle_text,
         repeat_text,
         app.desired_volume()
       );
+      let prefix = format!("Ready   ({}", current_playback_context.device.name);
+      let available = (layout_chunk.width.saturating_sub(2)) as usize;
+      let title = if prefix.chars().count() + suffix.chars().count() <= available {
+        format!("{prefix}{suffix}")
+      } else {
+        let prefix_budget = available.saturating_sub(suffix.chars().count());
+        format!("{}{suffix}", truncate_text(&prefix, prefix_budget))
+      };
       let current_route = app.get_current_route();
       let highlight_state = (
         matches!(
@@ -2467,6 +2479,39 @@ mod tests {
     assert!(
       !content.contains("Nothing is playing"),
       "the no-session hint must not fight the status message for the same line: {content}"
+    );
+  }
+
+  /// At 60 columns the ready-no-track title used to silently clip
+  /// "Volume: 50%)" to "Volume:╮" with no indicator. It must now keep the
+  /// volume percentage visible and mark the cut device name with an ellipsis.
+  #[test]
+  fn ready_title_truncates_the_device_name_but_keeps_the_volume_visible() {
+    let app = idle_native_app();
+    let content = render_playbar(&app, 60, 6);
+    assert!(
+      content.contains("Volume: 50%)"),
+      "the volume percentage must stay visible on a narrow playbar: {content}"
+    );
+    assert!(
+      content.contains('…'),
+      "a title cut to fit the width must show an ellipsis: {content}"
+    );
+  }
+
+  /// On a wide terminal nothing needs truncating, so no ellipsis appears and
+  /// the device name renders in full.
+  #[test]
+  fn ready_title_renders_in_full_on_a_wide_terminal() {
+    let app = idle_native_app();
+    let content = render_playbar(&app, 120, 6);
+    assert!(
+      content.contains("Ready   (spotatui | Shuffle: Off | Repeat: Off   | Volume: 50%)"),
+      "a wide enough playbar should render the title untouched: {content}"
+    );
+    assert!(
+      !content.contains('…'),
+      "nothing should be truncated on a wide terminal: {content}"
     );
   }
 }
