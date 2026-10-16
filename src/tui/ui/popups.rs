@@ -124,14 +124,20 @@ fn build_help_rows(app: &App, total_width: usize) -> (String, Vec<String>) {
   (header, rows)
 }
 
-pub fn draw_help_menu(f: &mut Frame<'_>, app: &App) {
-  let [area] = f
-    .area()
-    .layout(&Layout::vertical([Constraint::Percentage(100)]).margin(2));
+/// The help menu's table and filter-line areas, given the full terminal
+/// area. Shared by [`draw_help_menu`] and the mouse handler's hit-test so the
+/// clickable filter line can never drift from what's drawn.
+pub(crate) fn help_menu_areas(area: Rect) -> (Rect, Rect) {
+  let [area] = area.layout(&Layout::vertical([Constraint::Percentage(100)]).margin(2));
   let [table_area, filter_area] = area.layout(&Layout::vertical([
     Constraint::Min(0),
     Constraint::Length(1),
   ]));
+  (table_area, filter_area)
+}
+
+pub fn draw_help_menu(f: &mut Frame<'_>, app: &App) {
+  let (table_area, filter_area) = help_menu_areas(f.area());
 
   // The runner (and tests) call `ensure_help_menu_model` before drawing;
   // rendering itself never rebuilds the model, only reads it.
@@ -1416,6 +1422,15 @@ pub fn draw_exit_prompt(f: &mut Frame<'_>, app: &App) {
 }
 
 /// Draw the sort menu popup overlay
+/// The sort menu's centered modal rect, given the full terminal area and the
+/// number of sortable fields. Shared by [`draw_sort_menu`] and the mouse
+/// handler's hit-test so the clickable area can never drift from what's drawn.
+pub(crate) fn sort_menu_rect(area: Rect, field_count: usize) -> Rect {
+  let width = std::cmp::min(area.width.saturating_sub(4), 35);
+  let height = (field_count + 4) as u16; // +4 for borders/padding
+  area.centered(Constraint::Length(width), Constraint::Length(height))
+}
+
 pub fn draw_sort_menu(f: &mut Frame<'_>, app: &App) {
   if !app.view.sort_menu_visible {
     return;
@@ -1429,11 +1444,7 @@ pub fn draw_sort_menu(f: &mut Frame<'_>, app: &App) {
   let available_fields = context.available_fields();
   let current_sort = app.sort_state(context);
 
-  let width = std::cmp::min(f.area().width.saturating_sub(4), 35);
-  let height = (available_fields.len() + 4) as u16; // +4 for borders/padding
-  let rect = f
-    .area()
-    .centered(Constraint::Length(width), Constraint::Length(height));
+  let rect = sort_menu_rect(f.area(), available_fields.len());
 
   f.render_widget(Clear, rect);
 

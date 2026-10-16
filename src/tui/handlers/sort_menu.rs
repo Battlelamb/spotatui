@@ -5,7 +5,7 @@
 use super::common_key_events;
 use crate::core::action::Action;
 use crate::core::app::{ActiveBlock, App};
-use crate::core::sort::SortContext;
+use crate::core::sort::{SortContext, SortField};
 use crate::tui::event::Key;
 
 /// Handle input when the sort menu is active
@@ -31,27 +31,13 @@ pub fn handler(key: Key, app: &mut App) {
       close_sort_menu(app);
     }
     k if common_key_events::up_event(k, &app.user_config.keys) => {
-      if app.view.sort_menu_selected > 0 {
-        app.view.sort_menu_selected -= 1;
-      } else {
-        app.view.sort_menu_selected = available_fields.len().saturating_sub(1);
-      }
+      select_previous(app, available_fields);
     }
     k if common_key_events::down_event(k, &app.user_config.keys) => {
-      if app.view.sort_menu_selected < available_fields.len().saturating_sub(1) {
-        app.view.sort_menu_selected += 1;
-      } else {
-        app.view.sort_menu_selected = 0;
-      }
+      select_next(app, available_fields);
     }
     Key::Enter => {
-      if let Some(field) = available_fields.get(app.view.sort_menu_selected) {
-        app.apply(Action::Sort {
-          context,
-          field: *field,
-        });
-      }
-      close_sort_menu(app);
+      select_and_apply(app, app.view.sort_menu_selected);
     }
     // Quick select by shortcut character (lowercase = ascending, uppercase = descending)
     Key::Char(c) => {
@@ -101,6 +87,46 @@ fn close_sort_menu(app: &mut App) {
   app.view.sort_menu_visible = false;
   app.view.sort_context = None;
   app.set_current_route_state(Some(ActiveBlock::Empty), None);
+}
+
+/// Move the highlighted row up one, wrapping to the last field. Shared by
+/// the Up key arm above and the mouse handler's scroll-up, so a scroll
+/// behaves exactly like the Up key (no synthetic `Key` needed in `mouse.rs`,
+/// which the `synthetic_keys_in_mouse_handler` gate counter tracks).
+pub(super) fn select_previous(app: &mut App, available_fields: &[SortField]) {
+  if app.view.sort_menu_selected > 0 {
+    app.view.sort_menu_selected -= 1;
+  } else {
+    app.view.sort_menu_selected = available_fields.len().saturating_sub(1);
+  }
+}
+
+/// Move the highlighted row down one, wrapping to the first field. Mouse
+/// counterpart of [`select_previous`].
+pub(super) fn select_next(app: &mut App, available_fields: &[SortField]) {
+  if app.view.sort_menu_selected < available_fields.len().saturating_sub(1) {
+    app.view.sort_menu_selected += 1;
+  } else {
+    app.view.sort_menu_selected = 0;
+  }
+}
+
+/// Apply the field at `index` (if any) as the Enter key does, then close the
+/// menu. Shared by the Enter key arm above and the mouse handler's row click,
+/// so a clicked row behaves exactly like navigating to it and pressing Enter.
+pub(super) fn select_and_apply(app: &mut App, index: usize) {
+  let Some(context) = app.view.sort_context else {
+    close_sort_menu(app);
+    return;
+  };
+
+  if let Some(field) = context.available_fields().get(index) {
+    app.apply(Action::Sort {
+      context,
+      field: *field,
+    });
+  }
+  close_sort_menu(app);
 }
 
 #[cfg(test)]

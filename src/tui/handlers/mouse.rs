@@ -68,6 +68,16 @@ pub fn handler(mouse: MouseEvent, app: &mut App) {
     return;
   }
 
+  if current_active_block == ActiveBlock::SortMenu {
+    handle_sort_menu_mouse(mouse, app);
+    return;
+  }
+
+  if current_active_block == ActiveBlock::HelpMenu {
+    handle_help_menu_mouse(mouse, app);
+    return;
+  }
+
   if !is_main_layout_mouse_interactive(current_active_block) {
     return;
   }
@@ -211,6 +221,71 @@ fn handle_help_mouse(mouse: MouseEvent, app: &mut App) {
 fn handle_settings_mouse(mouse: MouseEvent, app: &mut App) {
   if matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
     app.apply(Action::Navigate(NavTarget::Settings));
+  }
+}
+
+/// Scroll wheel pages the sort menu like Up/Down; a left click on a field
+/// row selects and applies it, exactly like navigating to it and pressing
+/// Enter. Previously this active block swallowed every mouse event.
+fn handle_sort_menu_mouse(mouse: MouseEvent, app: &mut App) {
+  if app.view.size.width == 0 || app.view.size.height == 0 || !app.view.sort_menu_visible {
+    return;
+  }
+  let Some(context) = app.view.sort_context else {
+    return;
+  };
+  let available_fields = context.available_fields();
+  let field_count = available_fields.len();
+  if field_count == 0 {
+    return;
+  }
+
+  match mouse.kind {
+    MouseEventKind::ScrollUp => super::sort_menu::select_previous(app, available_fields),
+    MouseEventKind::ScrollDown => super::sort_menu::select_next(app, available_fields),
+    MouseEventKind::Down(MouseButton::Left) => {
+      let area = Rect::new(0, 0, app.view.size.width, app.view.size.height);
+      let rect = crate::tui::ui::popups::sort_menu_rect(area, field_count);
+      let first_row = rect.y.saturating_add(1);
+      let last_row = first_row.saturating_add(field_count as u16);
+      if mouse.column >= rect.x
+        && mouse.column < rect.x.saturating_add(rect.width)
+        && mouse.row >= first_row
+        && mouse.row < last_row
+      {
+        let clicked = (mouse.row - first_row) as usize;
+        super::sort_menu::select_and_apply(app, clicked);
+      }
+    }
+    _ => {}
+  }
+}
+
+/// Scroll wheel pages the help menu like Up/Down; a left click on the
+/// filter line starts filtering, exactly like pressing the search key.
+/// Previously this active block swallowed every mouse event.
+fn handle_help_menu_mouse(mouse: MouseEvent, app: &mut App) {
+  if app.view.size.width == 0 || app.view.size.height == 0 {
+    return;
+  }
+
+  // Arrow keys are swallowed by the filter textbox while it's being edited
+  // (see `filter_input::apply`); mirror that for the wheel and the click.
+  if app.view.help_filter_editing {
+    return;
+  }
+
+  match mouse.kind {
+    MouseEventKind::ScrollUp => super::help_menu::page_up(app),
+    MouseEventKind::ScrollDown => super::help_menu::page_down(app),
+    MouseEventKind::Down(MouseButton::Left) => {
+      let area = Rect::new(0, 0, app.view.size.width, app.view.size.height);
+      let (_, filter_area) = crate::tui::ui::popups::help_menu_areas(area);
+      if rect_contains(filter_area, mouse.column, mouse.row) {
+        super::help_menu::begin_filter(app);
+      }
+    }
+    _ => {}
   }
 }
 
@@ -2435,5 +2510,123 @@ mod tests {
       Some(scrolled_offset),
       "click must resolve to the visible row anchored by scroll offset"
     );
+  }
+
+  #[test]
+  fn scroll_down_on_sort_menu_moves_the_selection() {
+    let mut app = App::default();
+    app.view.size = Viewport {
+      width: 160,
+      height: 50,
+    };
+    crate::tui::handlers::sort_menu::open_sort_menu(
+      &mut app,
+      crate::core::sort::SortContext::SavedArtists,
+    );
+    assert_eq!(app.view.sort_menu_selected, 0);
+
+    handler(mouse_event(MouseEventKind::ScrollDown, 0, 0), &mut app);
+
+    assert_eq!(app.view.sort_menu_selected, 1);
+    assert!(
+      app.view.sort_menu_visible,
+      "scrolling must not close the menu"
+    );
+  }
+
+  #[test]
+  fn click_on_sort_menu_row_selects_and_applies_it() {
+    let mut app = App::default();
+    app.view.size = Viewport {
+      width: 160,
+      height: 50,
+    };
+    crate::tui::handlers::sort_menu::open_sort_menu(
+      &mut app,
+      crate::core::sort::SortContext::SavedArtists,
+    );
+
+    let field_count = crate::core::sort::SortContext::SavedArtists
+      .available_fields()
+      .len();
+    let area = Rect::new(0, 0, app.view.size.width, app.view.size.height);
+    let rect = crate::tui::ui::popups::sort_menu_rect(area, field_count);
+    // Row index 1 ("Name") is the second entry, one below the top border.
+    let row = rect.y + 2;
+
+    handler(
+      mouse_event(MouseEventKind::Down(MouseButton::Left), rect.x + 1, row),
+      &mut app,
+    );
+
+    assert_eq!(app.artist_sort.field, crate::core::sort::SortField::Name);
+    assert!(
+      !app.view.sort_menu_visible,
+      "clicking a row must apply it and close the menu, like Enter"
+    );
+  }
+
+  #[test]
+  fn click_outside_the_sort_menu_rect_changes_nothing() {
+    let mut app = App::default();
+    app.view.size = Viewport {
+      width: 160,
+      height: 50,
+    };
+    crate::tui::handlers::sort_menu::open_sort_menu(
+      &mut app,
+      crate::core::sort::SortContext::SavedArtists,
+    );
+
+    handler(
+      mouse_event(MouseEventKind::Down(MouseButton::Left), 0, 0),
+      &mut app,
+    );
+
+    assert!(
+      app.view.sort_menu_visible,
+      "a click outside the modal must not close or apply it"
+    );
+  }
+
+  #[test]
+  fn scroll_down_on_help_menu_pages_down() {
+    let mut app = App::default();
+    app.view.size = Viewport {
+      width: 160,
+      height: 50,
+    };
+    app.push_navigation_stack(RouteId::HelpMenu, ActiveBlock::HelpMenu);
+    app.view.help_docs_size = 100;
+    app.view.help_menu_max_lines = 10;
+
+    handler(mouse_event(MouseEventKind::ScrollDown, 0, 0), &mut app);
+
+    assert_eq!(app.view.help_menu_page, 1);
+    assert_eq!(app.view.help_menu_offset, 10);
+  }
+
+  #[test]
+  fn click_on_help_filter_line_starts_filtering() {
+    let mut app = App::default();
+    app.view.size = Viewport {
+      width: 160,
+      height: 50,
+    };
+    app.push_navigation_stack(RouteId::HelpMenu, ActiveBlock::HelpMenu);
+
+    let area = Rect::new(0, 0, app.view.size.width, app.view.size.height);
+    let (_, filter_area) = crate::tui::ui::popups::help_menu_areas(area);
+
+    handler(
+      mouse_event(
+        MouseEventKind::Down(MouseButton::Left),
+        filter_area.x,
+        filter_area.y,
+      ),
+      &mut app,
+    );
+
+    assert!(app.view.help_filter_editing);
   }
 }

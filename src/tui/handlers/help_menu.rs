@@ -48,7 +48,7 @@ pub fn handler(key: Key, app: &mut App) {
   };
 }
 
-fn begin_filter(app: &mut App) {
+pub(super) fn begin_filter(app: &mut App) {
   app.view.help_filter.clear();
   app.view.help_filter_editing = true;
   reset_page(app);
@@ -73,6 +73,19 @@ fn handle_filter_input(key: Key, app: &mut App) {
 fn reset_page(app: &mut App) {
   app.view.help_menu_page = 0;
   app.view.help_menu_offset = 0;
+}
+
+/// Page up one screen, wrapping at the top. Mouse scroll-up counterpart of
+/// the Up key arm in `handler`, called directly so `mouse.rs` never needs a
+/// synthetic `Key` (the `synthetic_keys_in_mouse_handler` gate counter tracks
+/// that pattern).
+pub(super) fn page_up(app: &mut App) {
+  move_page(Direction::Up, app);
+}
+
+/// Page down one screen. Mouse scroll-down counterpart of [`page_up`].
+pub(super) fn page_down(app: &mut App) {
+  move_page(Direction::Down, app);
 }
 
 fn move_page(direction: Direction, app: &mut App) {
