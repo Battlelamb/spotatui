@@ -44,6 +44,7 @@ describe("Onboarding", () => {
       ],
     });
     expect(html.match(/type="checkbox"/g)).toHaveLength(2);
-    expect(html).toContain("Local Files (free)");
+    expect(html).toContain("Local Files");
+    expect(html).toContain('<span class="note">(free)</span>');
   });
 });
