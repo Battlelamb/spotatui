@@ -90,6 +90,9 @@ pub enum Action {
   /// this is the Web API path only; an ownership-aware absolute setter does
   /// not exist yet.
   SetRepeat(RepeatSetting),
+  /// Set the sleep timer to pause playback after this many minutes, or
+  /// cancel a running one with `None`. Runtime-only, never persisted.
+  SetSleepTimer(Option<u32>),
   /// Play an explicit list of playable URIs, optionally from an offset into
   /// that list.
   PlayUris {

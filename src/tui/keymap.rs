@@ -283,6 +283,11 @@ pub fn help_entries() -> Vec<HelpEntry> {
       "Global",
     )
     .needs(SESSION),
+    row(
+      "Cycle the sleep timer (off -> 15 -> 30 -> 45 -> 60 -> off)",
+      Literal("<Ctrl+t>"),
+      "Global",
+    ),
     row("Decrease sidebar width", Literal("{"), "Layout"),
     row("Increase sidebar width", Literal("}"), "Layout"),
     row("Decrease playbar or library height", Literal("("), "Layout"),
@@ -570,6 +575,7 @@ pub fn default_binding(action: &Action) -> Exposure<TuiSurface> {
     Action::ToggleShuffle => binding(|k| k.shuffle),
     Action::CycleRepeat => binding(|k| k.repeat),
     Action::SetRepeat(_) => Unbound("the terminal cycles repeat, it never sets it"),
+    Action::SetSleepTimer(_) => literal("<Ctrl+t>", "Global"),
     Action::PlayUris { .. } => literal(
       ENTER,
       "Track table / search songs / artist top tracks / recently played",
@@ -1104,6 +1110,7 @@ mod tests {
       Action::ToggleShuffle,
       Action::CycleRepeat,
       Action::SetRepeat(RepeatSetting::Off),
+      Action::SetSleepTimer(Some(30)),
       Action::PlayUris {
         uris: vec![],
         offset: None,

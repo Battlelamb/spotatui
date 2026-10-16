@@ -404,6 +404,16 @@ pub fn handle_app(key: Key, app: &mut App) {
         app.apply(Action::OpenAddPlayingTrackDialog);
       }
     }
+    // Cycle the sleep timer: off -> 15 -> 30 -> 45 -> 60 -> off. A chord, not
+    // a rebindable key, matching the `W` quick-add shortcut above.
+    Key::Ctrl('t') => {
+      if is_input_mode(app) {
+        handle_block_events(key, app);
+      } else {
+        let next = crate::core::app::next_sleep_timer_preset(app.sleep_timer_preset_minutes());
+        app.apply(Action::SetSleepTimer(next));
+      }
+    }
     _ => handle_block_events(key, app),
   }
 }

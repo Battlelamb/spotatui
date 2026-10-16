@@ -65,6 +65,10 @@ impl App {
         };
         self.dispatch_spotify_fallback(IoEvent::Repeat(state));
       }
+      Action::SetSleepTimer(minutes) => match minutes {
+        Some(minutes) => self.start_sleep_timer(minutes),
+        None => self.cancel_sleep_timer(),
+      },
       Action::PlayUris { uris, offset } => self.start_playback_uris(uris, offset),
       Action::PlayContext { uri, offset } => self.start_playback_context(uri, offset),
       Action::PlayTrackInContext { context, track } => {

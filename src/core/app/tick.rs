@@ -151,6 +151,7 @@ impl App {
     // Must stay above the early returns further down this fn, or the backstop
     // would silently stop running during playback.
     self.expire_api_error();
+    self.expire_sleep_timer();
 
     if let Some(frame) = self.view.liked_song_animation_frame {
       if frame > 0 {
@@ -640,6 +641,18 @@ mod tests {
 
     assert_eq!(app.api_error, "boom");
     assert_eq!(app.get_current_route().id, RouteId::Error);
+  }
+
+  #[test]
+  fn an_elapsed_sleep_timer_is_retired_by_the_tick() {
+    let (tx, _rx) = channel();
+    let mut app = App::new(tx, UserConfig::new(), None);
+    app.start_sleep_timer(15);
+    app.force_sleep_timer_deadline(Instant::now() - Duration::from_secs(1));
+
+    app.update_on_tick(Duration::from_millis(500));
+
+    assert!(app.sleep_timer_remaining().is_none());
   }
 
   #[test]

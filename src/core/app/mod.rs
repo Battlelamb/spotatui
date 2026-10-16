@@ -1,4 +1,4 @@
-use crate::core::action::LibraryTarget;
+use crate::core::action::{Action, LibraryTarget};
 use crate::core::geometry::Viewport;
 use crate::core::input::Key;
 use crate::core::pagination::{CursorPaged, Paged};
@@ -126,6 +126,7 @@ mod session;
 mod settings_apply;
 mod settings_schema;
 mod shuffle_repeat;
+mod sleep_timer;
 mod status;
 mod tick;
 mod transport;
@@ -159,6 +160,7 @@ pub use scrollable_pages::*;
 pub use seek::*;
 pub use session::*;
 pub use settings_schema::*;
+pub use sleep_timer::*;
 pub use status::*;
 pub use view::*;
 
@@ -483,6 +485,10 @@ pub struct App {
   status_message_expires_at: Option<Instant>,
   /// True when the current status message is an error (blocks normal message overwrites)
   status_message_is_error: bool,
+  /// The running sleep timer, if any: the selected preset (for cycling) and
+  /// when it pauses playback. Runtime-only, never persisted - a restart
+  /// always starts with no timer running.
+  sleep_timer: Option<SleepTimer>,
   /// Listening party status
   party_status: PartyStatus,
   /// Active listening party session data
