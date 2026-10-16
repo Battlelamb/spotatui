@@ -235,4 +235,47 @@ mod tests {
     );
     assert!(all_text.contains("Top Tracks"), "missing Top Tracks panel");
   }
+
+  // Baseline perf harness, not a correctness check: `#[ignore]`d so the normal
+  // gate stays deterministic and fast. Run explicitly to reproduce the numbers
+  // in `docs/perf-baseline.md`:
+  //   cargo test --release --no-default-features --features telemetry,tui \
+  //     frame_render_perf_baseline -- --ignored --nocapture
+  #[test]
+  #[ignore]
+  fn frame_render_perf_baseline() {
+    const ITERATIONS: u32 = 500;
+    const WIDTH: u16 = 160;
+    const HEIGHT: u16 = 50;
+
+    let screens: &[(&str, RouteId, ActiveBlock)] = &[
+      ("home", RouteId::Home, ActiveBlock::Home),
+      ("track_table", RouteId::TrackTable, ActiveBlock::TrackTable),
+      ("search", RouteId::Search, ActiveBlock::SearchResultBlock),
+      ("stats", RouteId::Stats, ActiveBlock::Stats),
+    ];
+
+    for (name, route_id, active_block) in screens {
+      let mut app = App::default();
+      app.view.size = Viewport {
+        width: WIDTH,
+        height: HEIGHT,
+      };
+      app.push_navigation_stack(route_id.clone(), *active_block);
+      let mut terminal = Terminal::new(TestBackend::new(WIDTH, HEIGHT)).unwrap();
+
+      // Warm up (first frame pays one-time allocator/cache costs).
+      terminal.draw(|f| draw_main_layout(f, &app)).unwrap();
+
+      let start = std::time::Instant::now();
+      for _ in 0..ITERATIONS {
+        terminal.draw(|f| draw_main_layout(f, &app)).unwrap();
+      }
+      let elapsed = start.elapsed();
+      let per_frame_us = elapsed.as_secs_f64() * 1_000_000.0 / f64::from(ITERATIONS);
+      eprintln!(
+        "frame_render_perf_baseline: {name:<12} {per_frame_us:>8.2} us/frame ({ITERATIONS} frames, {WIDTH}x{HEIGHT})"
+      );
+    }
+  }
 }
