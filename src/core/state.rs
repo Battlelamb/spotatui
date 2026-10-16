@@ -43,6 +43,12 @@ pub enum RadioStationAddOutcome {
   AlreadyExists,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PinnedPlaylistOutcome {
+  Pinned,
+  Unpinned,
+}
+
 /// Live runtime/app-managed state.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RuntimeState {
@@ -57,6 +63,9 @@ pub struct RuntimeState {
   pub radio_stations: Vec<RadioStationConfig>,
   /// Whether the one-time community-playlist-pin prompt has been shown.
   pub community_pin_prompt_shown: bool,
+  /// Spotify playlist ids the user pinned to the top of the sidebar, in the
+  /// order they were pinned.
+  pub pinned_playlist_ids: Vec<String>,
   /// The Spotify Connect device playback goes to by default.
   pub spotify_device_id: Option<String>,
 }
@@ -74,6 +83,7 @@ impl Default for RuntimeState {
       library_height_percent: 30,
       radio_stations: Vec::new(),
       community_pin_prompt_shown: false,
+      pinned_playlist_ids: Vec::new(),
       spotify_device_id: None,
     }
   }
@@ -111,6 +121,9 @@ impl RuntimeState {
     if let Some(community_pin_prompt_shown) = state.community_pin_prompt_shown {
       self.community_pin_prompt_shown = community_pin_prompt_shown;
     }
+    if let Some(pinned_playlist_ids) = &state.pinned_playlist_ids {
+      self.pinned_playlist_ids = sanitized_ids(pinned_playlist_ids);
+    }
     if let Some(device_id) = sanitized_device_id(state.spotify_device_id.as_deref()) {
       self.spotify_device_id = Some(device_id);
     }
@@ -128,6 +141,7 @@ impl RuntimeState {
       library_height_percent: Some(self.library_height_percent.min(100)),
       radio_stations: Some(sanitized_radio_stations(&self.radio_stations)),
       community_pin_prompt_shown: Some(self.community_pin_prompt_shown),
+      pinned_playlist_ids: Some(sanitized_ids(&self.pinned_playlist_ids)),
       qobuz_bundle_cache: None,
       spotify_device_id: sanitized_device_id(self.spotify_device_id.as_deref()),
     }
@@ -194,6 +208,38 @@ impl RuntimeState {
       self.seen_announcement_ids.push(id);
     }
   }
+
+  /// Whether a Spotify playlist id is pinned to the top of the sidebar.
+  pub fn is_playlist_pinned(&self, playlist_id: &str) -> bool {
+    let id = playlist_id.trim();
+    !id.is_empty()
+      && self
+        .pinned_playlist_ids
+        .iter()
+        .any(|existing| existing == id)
+  }
+
+  /// Pin an unpinned id, or unpin a pinned one. `None` for a blank id.
+  pub fn toggle_pinned_playlist(
+    &mut self,
+    playlist_id: impl AsRef<str>,
+  ) -> Option<PinnedPlaylistOutcome> {
+    let id = playlist_id.as_ref().trim();
+    if id.is_empty() {
+      return None;
+    }
+    if let Some(position) = self
+      .pinned_playlist_ids
+      .iter()
+      .position(|existing| existing == id)
+    {
+      self.pinned_playlist_ids.remove(position);
+      Some(PinnedPlaylistOutcome::Unpinned)
+    } else {
+      self.pinned_playlist_ids.push(id.to_string());
+      Some(PinnedPlaylistOutcome::Pinned)
+    }
+  }
 }
 
 /// Optional state fields exactly as stored in `state.yml`.
@@ -227,6 +273,8 @@ pub struct PersistedRuntimeState {
   pub radio_stations: Option<Vec<RadioStationConfig>>,
   #[serde(skip_serializing_if = "Option::is_none")]
   pub community_pin_prompt_shown: Option<bool>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub pinned_playlist_ids: Option<Vec<String>>,
   #[serde(skip_serializing_if = "Option::is_none")]
   pub qobuz_bundle_cache: Option<QobuzBundleCache>,
   #[serde(skip_serializing_if = "Option::is_none")]
@@ -301,6 +349,16 @@ impl PersistedRuntimeState {
     }
   }
 
+  /// A patch adding one pinned playlist id; merges additively (see
+  /// `merge_state_patch`), so it never clobbers another pinned id written by a
+  /// second running instance.
+  pub fn pinned_playlist_id(playlist_id: impl Into<String>) -> Self {
+    Self {
+      pinned_playlist_ids: Some(vec![playlist_id.into()]),
+      ..Default::default()
+    }
+  }
+
   #[cfg_attr(not(feature = "qobuz"), allow(dead_code))]
   pub fn qobuz_bundle_cache(qobuz_bundle_cache: QobuzBundleCache) -> Self {
     Self {
@@ -332,6 +390,7 @@ impl PersistedRuntimeState {
       && self.library_height_percent.is_none()
       && self.radio_stations.is_none()
       && self.community_pin_prompt_shown.is_none()
+      && self.pinned_playlist_ids.is_none()
       && self.qobuz_bundle_cache.is_none()
       && self.spotify_device_id.is_none()
   }
@@ -463,6 +522,19 @@ pub fn save_removing_radio_station(path: &Path, url: &str) -> Result<()> {
   write_state(path, &merged)
 }
 
+/// Unpin a playlist id without sending a stale full pinned-id list.
+pub fn save_removing_pinned_playlist(path: &Path, playlist_id: &str) -> Result<()> {
+  let mut merged = load_for_save(path)?;
+  let playlist_id = playlist_id.trim();
+  if let Some(ids) = &mut merged.pinned_playlist_ids {
+    ids.retain(|existing| existing != playlist_id);
+    *ids = sanitized_ids(ids);
+  } else {
+    merged.pinned_playlist_ids = Some(Vec::new());
+  }
+  write_state(path, &merged)
+}
+
 fn write_state(path: &Path, state: &PersistedRuntimeState) -> Result<()> {
   let state = sanitized_persisted_state(state);
   let yaml = serde_yaml::to_string(&state).context("serializing runtime state")?;
@@ -491,6 +563,7 @@ fn sanitized_persisted_state(state: &PersistedRuntimeState) -> PersistedRuntimeS
       .as_deref()
       .map(sanitized_radio_stations),
     community_pin_prompt_shown: state.community_pin_prompt_shown,
+    pinned_playlist_ids: state.pinned_playlist_ids.as_deref().map(sanitized_ids),
     qobuz_bundle_cache: state
       .qobuz_bundle_cache
       .clone()
@@ -538,6 +611,12 @@ fn merge_state_patch(merged: &mut PersistedRuntimeState, patch: &PersistedRuntim
   }
   if let Some(community_pin_prompt_shown) = patch.community_pin_prompt_shown {
     merged.community_pin_prompt_shown = Some(community_pin_prompt_shown);
+  }
+  if let Some(pinned_playlist_ids) = &patch.pinned_playlist_ids {
+    merged.pinned_playlist_ids = Some(merged_ids(
+      merged.pinned_playlist_ids.as_deref().unwrap_or(&[]),
+      pinned_playlist_ids,
+    ));
   }
   if let Some(qobuz_bundle_cache) = &patch.qobuz_bundle_cache {
     merged.qobuz_bundle_cache = Some(qobuz_bundle_cache.clone());
@@ -677,6 +756,7 @@ mod tests {
         url: "https://example.test/stream".to_string(),
       }]),
       community_pin_prompt_shown: Some(true),
+      pinned_playlist_ids: Some(vec!["37i9dQZF1E000000000001".to_string()]),
       qobuz_bundle_cache: Some(QobuzBundleCache {
         bundle_version: "8.2.0-b034".to_string(),
         app_id: "123456789".to_string(),
@@ -1058,6 +1138,47 @@ mod tests {
   }
 
   #[test]
+  fn pinned_playlist_removal_preserves_other_runtime_state() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("state.yml");
+
+    save(
+      &path,
+      &PersistedRuntimeState {
+        volume_percent: Some(55),
+        pinned_playlist_ids: Some(vec!["alpha".to_string(), "beta".to_string()]),
+        ..Default::default()
+      },
+    )
+    .unwrap();
+
+    save_removing_pinned_playlist(&path, " alpha ").unwrap();
+
+    assert_eq!(
+      load(&path).unwrap(),
+      PersistedRuntimeState {
+        volume_percent: Some(55),
+        pinned_playlist_ids: Some(vec!["beta".to_string()]),
+        ..Default::default()
+      }
+    );
+  }
+
+  #[test]
+  fn pinned_playlist_patches_merge_additively_across_saves() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("state.yml");
+
+    save(&path, &PersistedRuntimeState::pinned_playlist_id("alpha")).unwrap();
+    save(&path, &PersistedRuntimeState::pinned_playlist_id("beta")).unwrap();
+
+    assert_eq!(
+      load(&path).unwrap().pinned_playlist_ids,
+      Some(vec!["alpha".to_string(), "beta".to_string()])
+    );
+  }
+
+  #[test]
   fn radio_station_helpers_trim_dedupe_and_remove() {
     let mut runtime = RuntimeState::default();
 
@@ -1084,5 +1205,30 @@ mod tests {
       Some("Groove".to_string())
     );
     assert!(runtime.radio_stations.is_empty());
+  }
+
+  #[test]
+  fn toggle_pinned_playlist_pins_then_unpins() {
+    let mut runtime = RuntimeState::default();
+    assert!(!runtime.is_playlist_pinned("37i9dQZF1E000000000001"));
+
+    assert_eq!(
+      runtime.toggle_pinned_playlist(" 37i9dQZF1E000000000001 "),
+      Some(PinnedPlaylistOutcome::Pinned)
+    );
+    assert!(runtime.is_playlist_pinned("37i9dQZF1E000000000001"));
+
+    assert_eq!(
+      runtime.toggle_pinned_playlist("37i9dQZF1E000000000001"),
+      Some(PinnedPlaylistOutcome::Unpinned)
+    );
+    assert!(!runtime.is_playlist_pinned("37i9dQZF1E000000000001"));
+  }
+
+  #[test]
+  fn toggle_pinned_playlist_is_a_no_op_for_a_blank_id() {
+    let mut runtime = RuntimeState::default();
+    assert_eq!(runtime.toggle_pinned_playlist("   "), None);
+    assert!(runtime.pinned_playlist_ids.is_empty());
   }
 }

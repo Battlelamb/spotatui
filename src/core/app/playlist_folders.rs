@@ -60,6 +60,19 @@ impl App {
     }
   }
 
+  /// Whether a display item is a user-pinned playlist. Folders and the
+  /// community pin are never pinned.
+  pub fn is_playlist_item_pinned(&self, item: &PlaylistFolderItem) -> bool {
+    match item {
+      PlaylistFolderItem::Playlist { index, .. } => self
+        .all_playlists
+        .get(*index)
+        .and_then(|p| p.id.as_deref())
+        .is_some_and(|id| self.is_playlist_pinned(id)),
+      PlaylistFolderItem::Folder(_) | PlaylistFolderItem::CommunityPin => false,
+    }
+  }
+
   /// Whether the user already follows the community playlist (its id is present
   /// in the loaded playlists), in which case the pin is suppressed.
   pub fn follows_community_playlist(&self) -> bool {
@@ -122,7 +135,9 @@ impl App {
   /// Single source of truth for the visible order: rendering and index-based
   /// selection (keyboard + mouse) both go through it, so they can never
   /// disagree. When `group_folders_first` is set, folders are hoisted to the
-  /// top via a stable sort, preserving each group's relative order.
+  /// top via a stable sort, preserving each group's relative order. Pinned
+  /// playlists are hoisted above everything else (including folders) last, so
+  /// pinning always wins regardless of grouping or sort mode.
   pub fn get_playlist_display_items(&self) -> Vec<&PlaylistFolderItem> {
     let mut items: Vec<&PlaylistFolderItem> = self
       .playlist_folder_items
@@ -131,6 +146,9 @@ impl App {
       .collect();
     if self.user_config.behavior.group_folders_first {
       items.sort_by_key(|item| !matches!(item, PlaylistFolderItem::Folder(_)));
+    }
+    if !self.runtime_state.pinned_playlist_ids.is_empty() {
+      items.sort_by_key(|item| !self.is_playlist_item_pinned(item));
     }
     // Injected after sorting so the pin is always row 0, regardless of grouping.
     if self.community_pin_visible() {
@@ -235,6 +253,54 @@ mod tests {
       app.get_playlist_display_item_at(0),
       Some(PlaylistFolderItem::Folder(_))
     ));
+  }
+
+  #[test]
+  fn pinned_playlists_float_above_folders_and_other_playlists() {
+    fn folder(name: &str) -> PlaylistFolderItem {
+      PlaylistFolderItem::Folder(PlaylistFolder {
+        name: name.to_string(),
+        current_id: 0,
+        target_id: 1,
+      })
+    }
+    fn playlist(index: usize) -> PlaylistFolderItem {
+      PlaylistFolderItem::Playlist {
+        index,
+        current_id: 0,
+      }
+    }
+    // Isolated from the developer's real state.yml: toggling a pin persists.
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = App {
+      all_playlists: vec![
+        playlist_info("p0", "First", "me", false),
+        playlist_info("p1", "Second", "me", false),
+      ],
+      playlist_folder_items: vec![playlist(0), folder("A"), playlist(1)],
+      state_path: Some(dir.path().join("state.yml")),
+      ..Default::default()
+    };
+    app.user_config.behavior.pin_community_playlist = false;
+    app.user_config.behavior.group_folders_first = true;
+
+    // Unpinned: group_folders_first still puts the folder first.
+    let names = |app: &App| -> Vec<String> {
+      app
+        .get_playlist_display_items()
+        .iter()
+        .map(|i| match i {
+          PlaylistFolderItem::Folder(f) => f.name.clone(),
+          PlaylistFolderItem::Playlist { index, .. } => app.all_playlists[*index].name.clone(),
+          PlaylistFolderItem::CommunityPin => "C".to_string(),
+        })
+        .collect()
+    };
+    assert_eq!(names(&app), vec!["A", "First", "Second"]);
+
+    // Pin the second playlist: it floats above the hoisted folder too.
+    app.toggle_pinned_playlist("p1");
+    assert_eq!(names(&app), vec!["Second", "A", "First"]);
   }
 
   #[test]

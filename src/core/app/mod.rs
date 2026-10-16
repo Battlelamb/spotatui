@@ -9,7 +9,8 @@ use crate::core::requirement::{availability, Availability, Capability, Requireme
 use crate::core::sort::{SortContext, SortField, SortState};
 use crate::core::source::Source;
 use crate::core::state::{
-  PersistedRuntimeState, RadioStationAddOutcome, RadioStationConfig, RuntimeState,
+  PersistedRuntimeState, PinnedPlaylistOutcome, RadioStationAddOutcome, RadioStationConfig,
+  RuntimeState,
 };
 use crate::core::user_config::{
   color_to_string, key_to_config_string, normalize_tick_rate_milliseconds, UserConfig,

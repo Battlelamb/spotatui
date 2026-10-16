@@ -369,6 +369,47 @@ impl App {
     Ok(removed)
   }
 
+  fn save_removed_pinned_playlist(&self, playlist_id: &str) -> anyhow::Result<()> {
+    let path = match &self.state_path {
+      Some(path) => path.clone(),
+      None => crate::core::state::default_state_path()?,
+    };
+    crate::core::state::save_removing_pinned_playlist(&path, playlist_id)
+  }
+
+  /// Whether a Spotify playlist id is pinned to the top of the sidebar.
+  pub fn is_playlist_pinned(&self, playlist_id: &str) -> bool {
+    self.runtime_state.is_playlist_pinned(playlist_id)
+  }
+
+  /// Pin an unpinned playlist id, or unpin a pinned one, and persist the
+  /// change. A blank id, or a failed save (reverted in memory), is a no-op.
+  pub fn toggle_pinned_playlist(&mut self, playlist_id: impl AsRef<str>) {
+    let id = playlist_id.as_ref().trim().to_string();
+    match self.runtime_state.toggle_pinned_playlist(&id) {
+      Some(PinnedPlaylistOutcome::Pinned) => {
+        if let Err(error) =
+          self.save_runtime_state(&PersistedRuntimeState::pinned_playlist_id(id.clone()))
+        {
+          self.runtime_state.toggle_pinned_playlist(&id);
+          self.set_error_status_message(format!("Could not pin playlist: {error}"), 6);
+          return;
+        }
+        self.set_status_message("Pinned playlist".to_string(), 4);
+      }
+      Some(PinnedPlaylistOutcome::Unpinned) => {
+        if let Err(error) = self.save_removed_pinned_playlist(&id) {
+          self.runtime_state.toggle_pinned_playlist(&id);
+          self.set_error_status_message(format!("Could not unpin playlist: {error}"), 6);
+          return;
+        }
+        self.set_status_message("Unpinned playlist".to_string(), 4);
+      }
+      None => return,
+    }
+    self.display_revisions.bump(DisplayDomain::Library);
+  }
+
   fn add_station_to_sidebar(&mut self, mut station: TrackInfo, name: String, url: &str) {
     let uri = format!("{}{url}", RADIO_URI_PREFIX);
     if self
@@ -576,5 +617,61 @@ mod tests {
     app.flush_state_save(false);
 
     assert!(!app.state_save_error_reported);
+  }
+
+  #[test]
+  fn toggling_an_unpinned_playlist_pins_and_persists_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = make_app_simple();
+    app.state_path = Some(dir.path().join("state.yml"));
+    let before = app.display_revisions().get(DisplayDomain::Library);
+
+    app.toggle_pinned_playlist("37i9dQZF1E000000000001");
+
+    assert!(app.is_playlist_pinned("37i9dQZF1E000000000001"));
+    assert!(app.display_revisions().get(DisplayDomain::Library) > before);
+    assert_eq!(
+      crate::core::state::load(app.state_path.as_ref().unwrap())
+        .unwrap()
+        .pinned_playlist_ids,
+      Some(vec!["37i9dQZF1E000000000001".to_string()])
+    );
+  }
+
+  #[test]
+  fn toggling_a_pinned_playlist_again_unpins_and_persists_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = make_app_simple();
+    app.state_path = Some(dir.path().join("state.yml"));
+    app.toggle_pinned_playlist("37i9dQZF1E000000000001");
+
+    app.toggle_pinned_playlist("37i9dQZF1E000000000001");
+
+    assert!(!app.is_playlist_pinned("37i9dQZF1E000000000001"));
+    assert_eq!(
+      crate::core::state::load(app.state_path.as_ref().unwrap())
+        .unwrap()
+        .pinned_playlist_ids,
+      Some(Vec::new())
+    );
+  }
+
+  #[test]
+  fn a_failed_pin_save_reverts_the_in_memory_pin() {
+    let (mut app, _dir) = app_with_unwritable_state_path();
+
+    app.toggle_pinned_playlist("37i9dQZF1E000000000001");
+
+    assert!(!app.is_playlist_pinned("37i9dQZF1E000000000001"));
+    assert!(app.status_message_is_error);
+  }
+
+  #[test]
+  fn a_blank_playlist_id_is_never_pinned() {
+    let mut app = make_app_simple();
+
+    app.toggle_pinned_playlist("   ");
+
+    assert!(!app.is_playlist_pinned(""));
   }
 }

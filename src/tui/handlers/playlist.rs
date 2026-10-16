@@ -124,6 +124,25 @@ fn remove_radio_station(app: &mut App) {
   };
 }
 
+/// Pin/unpin the highlighted Spotify playlist. A no-op on the leading
+/// "+ Add Playlist" row, a folder row, or the community pin (none have a
+/// playlist id).
+fn toggle_selected_playlist_pin(app: &mut App) {
+  let Some(selected_idx) = app.view.selected_playlist_index else {
+    return;
+  };
+  let Some(PlaylistFolderItem::Playlist { index, .. }) = selected_idx
+    .checked_sub(1)
+    .and_then(|i| app.get_playlist_display_item_at(i))
+  else {
+    return;
+  };
+  let Some(playlist_id) = app.all_playlists().get(*index).and_then(|p| p.id.clone()) else {
+    return;
+  };
+  app.apply(Action::TogglePinnedPlaylist(playlist_id));
+}
+
 pub fn handler(key: Key, app: &mut App) {
   match key {
     k if common_key_events::toward_content_event(k, &app.user_config) => {
@@ -192,6 +211,11 @@ pub fn handler(key: Key, app: &mut App) {
           }
         }
       }
+    }
+    // Pinning is local-only state, not a PlaylistWriter action: any Spotify
+    // browse session can pin regardless of playlist ownership.
+    Key::Char('p') if app.active_source == Source::Spotify => {
+      toggle_selected_playlist_pin(app);
     }
     Key::Char('m')
       if app
@@ -430,6 +454,42 @@ mod tests {
     assert_eq!(app.get_current_route().id, route_before);
     assert!(app.view.dialog.is_none());
     assert!(rx.try_recv().is_err());
+  }
+
+  #[test]
+  fn p_on_a_spotify_playlist_toggles_its_pin() {
+    use crate::core::test_helpers::{isolated_state_path, playlist_info};
+    let (tx, _rx) = channel();
+    let mut app = App::new(tx, UserConfig::new(), Some(SystemTime::now()));
+    let _state_dir = isolated_state_path(&mut app);
+    *app.all_playlists_mut() = vec![playlist_info("p0", "Mix", "me", false)];
+    *app.playlist_folder_items_mut() = vec![PlaylistFolderItem::Playlist {
+      index: 0,
+      current_id: 0,
+    }];
+    // Row 0 is "+ Add Playlist", row 1 is the (default-on) community pin, row
+    // 2 is the only real playlist.
+    app.view.selected_playlist_index = Some(2);
+
+    handler(Key::Char('p'), &mut app);
+    assert!(app.is_playlist_pinned("p0"));
+
+    handler(Key::Char('p'), &mut app);
+    assert!(!app.is_playlist_pinned("p0"));
+  }
+
+  #[test]
+  fn p_on_the_add_playlist_row_is_a_no_op() {
+    use crate::core::test_helpers::isolated_state_path;
+    let (tx, _rx) = channel();
+    let mut app = App::new(tx, UserConfig::new(), Some(SystemTime::now()));
+    let _state_dir = isolated_state_path(&mut app);
+    // Row 0 is always the "+ Add Playlist" entry.
+    app.view.selected_playlist_index = Some(0);
+
+    handler(Key::Char('p'), &mut app);
+
+    assert!(!app.is_playlist_pinned(""));
   }
 
   #[test]

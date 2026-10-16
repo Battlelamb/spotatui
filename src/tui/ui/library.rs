@@ -232,11 +232,18 @@ pub fn draw_playlist_block(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
             format!("\u{1F4C1} {}", folder.name)
           }
         }
-        crate::core::app::PlaylistFolderItem::Playlist { index, .. } => app
-          .all_playlists()
-          .get(*index)
-          .map(|p| p.name.clone())
-          .unwrap_or_else(|| "Unknown".to_string()),
+        crate::core::app::PlaylistFolderItem::Playlist { index, .. } => {
+          let name = app
+            .all_playlists()
+            .get(*index)
+            .map(|p| p.name.clone())
+            .unwrap_or_else(|| "Unknown".to_string());
+          if app.is_playlist_item_pinned(item) {
+            format!("\u{1F4CC} {name}")
+          } else {
+            name
+          }
+        }
         crate::core::app::PlaylistFolderItem::CommunityPin => community_pin_label(),
       })
       .collect()
@@ -402,6 +409,50 @@ mod tests {
     let mix_idx = content.find("My Mix").expect("real playlist should render");
     assert!(add_idx < pin_idx, "Add must be above the pin: {content}");
     assert!(pin_idx < mix_idx, "pin must be above playlists: {content}");
+  }
+
+  #[test]
+  fn pinned_playlist_renders_with_a_pin_icon_and_floats_to_the_top() {
+    use crate::core::app::PlaylistFolderItem;
+    use crate::core::test_helpers::playlist_info;
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = App::default();
+    app.state_path = Some(dir.path().join("state.yml"));
+    app.user_config.behavior.pin_community_playlist = false;
+    *app.all_playlists_mut() = vec![
+      playlist_info("p0", "First", "me", false),
+      playlist_info("p1", "Second", "me", false),
+    ];
+    *app.playlist_folder_items_mut() = vec![
+      PlaylistFolderItem::Playlist {
+        index: 0,
+        current_id: 0,
+      },
+      PlaylistFolderItem::Playlist {
+        index: 1,
+        current_id: 0,
+      },
+    ];
+
+    app.toggle_pinned_playlist("p1");
+
+    let content = rendered(&app, Rect::new(0, 0, 40, 40));
+    // A wide emoji glyph occupies two buffer cells (itself plus a blank
+    // continuation cell), so match the icon and the name separately rather
+    // than an exact one-space join.
+    let pin_idx = content
+      .find("\u{1F4CC}")
+      .expect("pinned playlist should render with a pin icon");
+    let second_idx = content.find("Second").expect("pinned playlist renders");
+    let first_idx = content.find("First").expect("unpinned playlist renders");
+    assert!(
+      pin_idx < second_idx,
+      "the pin icon must precede the pinned playlist's name: {content}"
+    );
+    assert!(
+      second_idx < first_idx,
+      "the pinned playlist must float above the unpinned one: {content}"
+    );
   }
 
   #[test]

@@ -192,6 +192,9 @@ pub enum Action {
   /// Delete a local `youtube:playlist:` playlist; Spotify playlists leave
   /// through [`Action::UnfollowPlaylist`].
   DeletePlaylist(String),
+  /// Pin or unpin a Spotify playlist (by base62 id) to the top of the sidebar.
+  /// Local-only: never reaches the network layer.
+  TogglePinnedPlaylist(String),
   /// Open the picker that mirrors the highlighted sidebar playlist onto another source.
   OpenPlaylistSyncPicker,
   /// The picker's Enter: create the mirror playlist on `Source`, link it, and sync it.

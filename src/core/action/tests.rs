@@ -2704,6 +2704,24 @@ fn delete_playlist_dispatches_the_local_delete() {
 }
 
 #[test]
+fn toggle_pinned_playlist_pins_then_unpins_by_id() {
+  // Unseeded, the persist would write the developer's real state.yml.
+  let dir = tempfile::tempdir().unwrap();
+  let (mut app, _rx) = app_with_channel();
+  app.state_path = Some(dir.path().join("state.yml"));
+
+  app.apply(Action::TogglePinnedPlaylist(
+    "37i9dQZF1E000000000001".to_string(),
+  ));
+  assert!(app.is_playlist_pinned("37i9dQZF1E000000000001"));
+
+  app.apply(Action::TogglePinnedPlaylist(
+    "37i9dQZF1E000000000001".to_string(),
+  ));
+  assert!(!app.is_playlist_pinned("37i9dQZF1E000000000001"));
+}
+
+#[test]
 fn remove_radio_station_removes_the_saved_copy_and_reports_it() {
   // Unseeded, the persist would write the developer's real state.yml.
   let dir = tempfile::tempdir().unwrap();

@@ -155,6 +155,7 @@ impl App {
         }
       }
       Action::DeletePlaylist(uri) => self.dispatch(IoEvent::DeleteYouTubePlaylist(uri)),
+      Action::TogglePinnedPlaylist(playlist_id) => self.toggle_pinned_playlist(playlist_id),
       Action::OpenPlaylistSyncPicker => self.begin_playlist_sync_picker(),
       Action::LinkPlaylistTo(source) => self.link_playlist_to(source),
       Action::RunPlaylistSync => self.dispatch(IoEvent::RunPlaylistSync {

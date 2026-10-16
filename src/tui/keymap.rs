@@ -367,6 +367,12 @@ pub fn help_entries() -> Vec<HelpEntry> {
     row("Remove saved show", Literal("D"), "Library -> Podcasts").needs(SPOTIFY),
     row("Delete saved playlist", Literal("D"), "Playlist").needs(PLAYLIST_WRITE),
     row(
+      "Pin/unpin playlist to top of sidebar",
+      Literal("p"),
+      "Playlist",
+    )
+    .needs(SPOTIFY),
+    row(
       "Mirror playlist onto another source",
       Literal("m"),
       "Playlist",
@@ -600,6 +606,7 @@ pub fn default_binding(action: &Action) -> Exposure<TuiSurface> {
     Action::FollowPlaylist(_) => literal("w", "Search result"),
     Action::UnfollowPlaylist(_) => literal("D", "Playlist"),
     Action::DeletePlaylist(_) => literal("D", "Playlist"),
+    Action::TogglePinnedPlaylist(_) => literal("p", "Playlist"),
     Action::OpenPlaylistSyncPicker => literal("m", "Playlist"),
     Action::LinkPlaylistTo(_) => literal(ENTER, "Mirror playlist picker"),
     Action::RunPlaylistSync => literal("s", "Playlist sync"),
@@ -1162,6 +1169,7 @@ mod tests {
       Action::FollowPlaylist(text()),
       Action::UnfollowPlaylist(text()),
       Action::DeletePlaylist(text()),
+      Action::TogglePinnedPlaylist(text()),
       Action::OpenPlaylistSyncPicker,
       Action::LinkPlaylistTo(Source::Qobuz),
       Action::RunPlaylistSync,

@@ -83,6 +83,15 @@ pub fn playlist_info(id: &str, name: &str, owner_id: &str, collaborative: bool) 
   }
 }
 
+/// Point `app`'s state path at an isolated tempdir so a test exercising a
+/// state-persisting method never writes the developer's real state.yml. Keep
+/// the returned `TempDir` alive for the duration of the test.
+pub fn isolated_state_path(app: &mut App) -> tempfile::TempDir {
+  let dir = tempfile::tempdir().unwrap();
+  app.state_path = Some(dir.path().join("state.yml"));
+  dir
+}
+
 // Superseded by `user_info` after the playlist slice migrated `App.user` to the
 // domain `UserInfo`; kept until the remaining slices that may still reference it land.
 #[allow(deprecated, dead_code)]
