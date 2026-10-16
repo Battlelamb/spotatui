@@ -461,6 +461,63 @@ impl App {
     }
   }
 
+  fn save_unmarked_played_episode(&self, uri: &str) -> anyhow::Result<()> {
+    let path = match &self.state_path {
+      Some(path) => path.clone(),
+      None => crate::core::state::default_state_path()?,
+    };
+    crate::core::state::save_removing_played_episode(&path, uri)
+  }
+
+  /// Whether an episode has been locally marked played. Local-only: Spotify's
+  /// internal API has no discoverable per-user resume/played-state source
+  /// over the librespot session (see the SPO-18 investigation write-up).
+  pub fn is_episode_played(&self, uri: &str) -> bool {
+    let uri = uri.trim();
+    !uri.is_empty()
+      && self
+        .runtime_state
+        .played_episode_uris
+        .iter()
+        .any(|existing| existing == uri)
+  }
+
+  /// Toggle an episode's local played mark by URI, with the same
+  /// optimistic-update-then-roll-back-on-save-failure shape as the radio
+  /// station helpers above. Never contacts Spotify: there is nothing to sync.
+  pub(crate) fn toggle_episode_played(&mut self, uri: String) {
+    let uri = uri.trim().to_string();
+    if uri.is_empty() {
+      return;
+    }
+
+    if self.is_episode_played(&uri) {
+      self
+        .runtime_state
+        .played_episode_uris
+        .retain(|existing| existing != &uri);
+      if let Err(error) = self.save_unmarked_played_episode(&uri) {
+        self.runtime_state.played_episode_uris.push(uri);
+        self.set_error_status_message(format!("Could not unmark episode: {error}"), 6);
+        return;
+      }
+      self.set_status_message("Marked episode as unplayed".to_string(), 4);
+    } else {
+      self.runtime_state.played_episode_uris.push(uri.clone());
+      if let Err(error) =
+        self.save_runtime_state(&PersistedRuntimeState::played_episode_uri(uri.clone()))
+      {
+        self
+          .runtime_state
+          .played_episode_uris
+          .retain(|existing| existing != &uri);
+        self.set_error_status_message(format!("Could not mark episode played: {error}"), 6);
+        return;
+      }
+      self.set_status_message("Marked episode as played".to_string(), 4);
+    }
+  }
+
   /// Flush a scheduled state save once its debounce window has passed, or
   /// immediately when `force` is set (shutdown).
   pub fn flush_state_save(&mut self, force: bool) {

@@ -54,6 +54,7 @@ pub fn handler(key: Key, app: &mut App) {
     Key::Char('S') => toggle_sort_by_date(app),
     Key::Char('s') => handle_follow_event(app),
     Key::Char('D') => handle_unfollow_event(app),
+    Key::Char('m') => handle_toggle_played_event(app),
     k if k == app.user_config.keys.jump_to_end => jump_to_end(app),
     k if k == app.user_config.keys.jump_to_start => jump_to_start(app),
     _ => {}
@@ -102,6 +103,27 @@ fn handle_follow_event(app: &mut App) {
 fn handle_unfollow_event(app: &mut App) {
   if let Some(show_id) = app.selected_episode_show_id() {
     app.apply(Action::UnsaveShow(show_id));
+  }
+}
+
+/// The URI of the episode under the cursor, or `None` on an empty/unloaded
+/// page.
+fn selected_episode_uri(app: &App) -> Option<String> {
+  app
+    .library()
+    .show_episodes
+    .get_results(None)
+    .and_then(|episodes| episodes.items.get(app.view.episode_list_index))
+    .and_then(|episode| episode.uri.clone())
+}
+
+/// Mark/unmark played is local-only (no server-side resume/played-state
+/// source exists today — see the SPO-18 investigation write-up), so this
+/// key is not wired into the rebindable `KeyBindings` table, matching the
+/// screen's other hardcoded keys above (`S`/`s`/`D`).
+fn handle_toggle_played_event(app: &mut App) {
+  if let Some(uri) = selected_episode_uri(app) {
+    app.apply(Action::ToggleEpisodePlayed(uri));
   }
 }
 
@@ -219,6 +241,45 @@ mod tests {
       ),
       "Enter started the episode list"
     );
+  }
+
+  // `m`'s own effect (marking the right episode played and persisting it) is
+  // tested one layer down, in `core::action::tests`: calling the full handler
+  // with a real episode selected needs `app.state_path` seeded to a tempdir
+  // first (unseeded, it would persist to the developer's real state.yml),
+  // and a non-`view` `App` field write in this directory counts against the
+  // `app_field_writes_in_tui_handlers` gate even inside a test (see
+  // `src/gates.rs`'s doc comment on `count_app_field_writes`). The selection
+  // logic itself (`selected_episode_uri`) is a pure read, so it's covered
+  // here instead.
+  #[test]
+  fn selected_episode_uri_follows_the_cursor_not_just_the_first_row() {
+    let (mut app, _rx) = app_with_episodes(vec![
+      episode(Some("spotify:episode:one"), "One"),
+      episode(Some("spotify:episode:two"), "Two"),
+    ]);
+    app.view.episode_list_index = 1;
+
+    assert_eq!(
+      selected_episode_uri(&app),
+      Some("spotify:episode:two".to_string())
+    );
+  }
+
+  #[test]
+  fn selected_episode_uri_is_none_on_an_empty_page() {
+    let (app, _rx) = app_with_episodes(vec![]);
+
+    assert_eq!(selected_episode_uri(&app), None);
+  }
+
+  #[test]
+  fn m_on_an_empty_episode_page_dispatches_nothing() {
+    let (mut app, _rx) = app_with_episodes(vec![]);
+
+    handler(Key::Char('m'), &mut app);
+
+    assert!(app.status_message().is_none());
   }
 
   #[test]

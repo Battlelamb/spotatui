@@ -2879,6 +2879,83 @@ fn favorite_radio_station_without_a_stream_url_reports_it() {
   );
 }
 
+#[test]
+fn toggle_episode_played_marks_an_unmarked_episode() {
+  // Unseeded, the persist would write the developer's real state.yml.
+  let dir = tempfile::tempdir().unwrap();
+  let (mut app, _rx) = app_with_channel();
+  app.state_path = Some(dir.path().join("state.yml"));
+
+  app.apply(Action::ToggleEpisodePlayed(
+    "spotify:episode:one".to_string(),
+  ));
+
+  assert!(app.is_episode_played("spotify:episode:one"));
+  assert_eq!(app.status_message(), Some("Marked episode as played"));
+}
+
+#[test]
+fn toggle_episode_played_unmarks_an_already_played_episode() {
+  let dir = tempfile::tempdir().unwrap();
+  let (mut app, _rx) = app_with_channel();
+  app.state_path = Some(dir.path().join("state.yml"));
+  app.apply(Action::ToggleEpisodePlayed(
+    "spotify:episode:one".to_string(),
+  ));
+
+  app.apply(Action::ToggleEpisodePlayed(
+    "spotify:episode:one".to_string(),
+  ));
+
+  assert!(!app.is_episode_played("spotify:episode:one"));
+  assert_eq!(app.status_message(), Some("Marked episode as unplayed"));
+}
+
+#[test]
+fn toggle_episode_played_marks_persist_across_a_reload() {
+  let dir = tempfile::tempdir().unwrap();
+  let path = dir.path().join("state.yml");
+  let (mut app, _rx) = app_with_channel();
+  app.state_path = Some(path.clone());
+
+  app.apply(Action::ToggleEpisodePlayed(
+    "spotify:episode:one".to_string(),
+  ));
+
+  let reloaded = crate::core::state::load(&path).unwrap();
+  assert_eq!(
+    reloaded.played_episode_uris,
+    Some(vec!["spotify:episode:one".to_string()])
+  );
+}
+
+#[test]
+fn toggle_episode_played_keys_by_uri_not_list_position() {
+  let dir = tempfile::tempdir().unwrap();
+  let (mut app, _rx) = app_with_channel();
+  app.state_path = Some(dir.path().join("state.yml"));
+  app
+    .library_mut()
+    .show_episodes
+    .add_pages(episodes_page(0, 20, &["First", "Second"]));
+
+  app.apply(Action::ToggleEpisodePlayed(
+    "spotify:episode:Second".to_string(),
+  ));
+
+  assert!(!app.is_episode_played("spotify:episode:First"));
+  assert!(app.is_episode_played("spotify:episode:Second"));
+}
+
+#[test]
+fn toggle_episode_played_with_a_blank_uri_is_a_no_op() {
+  let (mut app, _rx) = app_with_channel();
+
+  app.apply(Action::ToggleEpisodePlayed("   ".to_string()));
+
+  assert_eq!(app.status_message(), None);
+}
+
 // --- podcasts, episodes, the native queue and the Discover page ---
 
 use crate::core::app::{EpisodeTableContext, SelectedFullShow, SelectedShow};

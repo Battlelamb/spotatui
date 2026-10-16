@@ -618,6 +618,7 @@ pub fn default_binding(action: &Action) -> Exposure<TuiSurface> {
     Action::SearchFriendUsers(_) => literal("typing", "Add friend dialog"),
     Action::FavoriteRadioStation(_) => binding(|k| k.like_track),
     Action::RemoveRadioStation(_) => literal("D", "Radio"),
+    Action::ToggleEpisodePlayed(_) => literal("m", "Episode table"),
     Action::Notify(..) => Unbound("a status message is a consequence, never a gesture"),
     Action::NotifyError(..) => Unbound("a status message is a consequence, never a gesture"),
     Action::Navigate(NavTarget::Home) => {
@@ -1180,6 +1181,7 @@ mod tests {
       Action::SearchFriendUsers(text()),
       Action::FavoriteRadioStation(track()),
       Action::RemoveRadioStation(text()),
+      Action::ToggleEpisodePlayed(text()),
       Action::Notify(text(), 0),
       Action::NotifyError(text(), 0),
       Action::Navigate(NavTarget::Queue),

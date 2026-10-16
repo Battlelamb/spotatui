@@ -233,20 +233,32 @@ fn podcast_table_item(show: &ShowInfo, columns: &[ResolvedColumn]) -> TableItem 
 
 fn episode_table_item(episode: &EpisodeInfo, columns: &[ResolvedColumn], app: &App) -> TableItem {
   let duration_ms = episode.duration_ms as u128;
-  let (played_str, time_str) = match &episode.resume_point {
-    Some(resume_point) => (
-      if resume_point.fully_played {
-        format!(" {}", app.user_config.behavior.episode_played_icon)
-      } else {
-        String::new()
-      },
-      format!(
-        "{} / {}",
-        millis_to_minutes(resume_point.resume_position_ms as u128),
-        millis_to_minutes(duration_ms)
-      ),
+  // Spotify's own resume/played state has no discoverable source over the
+  // librespot session (see the SPO-18 investigation write-up), so
+  // `resume_point` stays `None` in practice today; the locally-marked
+  // override is what actually drives the played icon until a server source
+  // exists.
+  let locally_played = episode
+    .uri
+    .as_deref()
+    .is_some_and(|uri| app.is_episode_played(uri));
+  let fully_played = locally_played
+    || episode
+      .resume_point
+      .as_ref()
+      .is_some_and(|rp| rp.fully_played);
+  let played_str = if fully_played {
+    format!(" {}", app.user_config.behavior.episode_played_icon)
+  } else {
+    String::new()
+  };
+  let time_str = match &episode.resume_point {
+    Some(resume_point) => format!(
+      "{} / {}",
+      millis_to_minutes(resume_point.resume_position_ms as u128),
+      millis_to_minutes(duration_ms)
     ),
-    None => (String::new(), millis_to_minutes(duration_ms)),
+    None => millis_to_minutes(duration_ms),
   };
 
   TableItem {
@@ -909,6 +921,21 @@ mod tests {
     }
   }
 
+  fn episode(uri: &str, name: &str) -> EpisodeInfo {
+    EpisodeInfo {
+      id: Some(name.to_string()),
+      uri: Some(uri.to_string()),
+      name: name.to_string(),
+      duration_ms: 90_000,
+      show_name: String::new(),
+      description: String::new(),
+      release_date: String::new(),
+      is_playable: true,
+      resume_point: None,
+      image_url: None,
+    }
+  }
+
   fn dated(release_date: Option<&str>) -> TrackInfo {
     TrackInfo {
       release_date: release_date.map(str::to_string),
@@ -942,6 +969,42 @@ mod tests {
         "{date:?}"
       );
     }
+  }
+
+  #[test]
+  fn a_locally_marked_episode_shows_the_played_icon() {
+    // Unseeded, the persist would write the developer's real state.yml.
+    let dir = tempfile::tempdir().unwrap();
+    let columns = resolve_columns(
+      TableColumnSet::Episodes,
+      80,
+      &[column("title"), column("played")],
+    );
+    let mut app = App::default();
+    app.state_path = Some(dir.path().join("state.yml"));
+
+    let unplayed = episode_table_item(&episode("spotify:episode:one", "One"), &columns, &app);
+    assert_eq!(unplayed.format[1], "");
+
+    app.toggle_episode_played("spotify:episode:one".to_string());
+    let played = episode_table_item(&episode("spotify:episode:one", "One"), &columns, &app);
+    assert_eq!(
+      played.format[1],
+      format!(" {}", app.user_config.behavior.episode_played_icon)
+    );
+  }
+
+  #[test]
+  fn marking_one_episode_played_does_not_affect_another() {
+    let dir = tempfile::tempdir().unwrap();
+    let columns = resolve_columns(TableColumnSet::Episodes, 80, &[column("played")]);
+    let mut app = App::default();
+    app.state_path = Some(dir.path().join("state.yml"));
+    app.toggle_episode_played("spotify:episode:one".to_string());
+
+    let other = episode_table_item(&episode("spotify:episode:two", "Two"), &columns, &app);
+
+    assert_eq!(other.format[0], "");
   }
 
   #[test]

@@ -59,6 +59,9 @@ pub struct RuntimeState {
   pub community_pin_prompt_shown: bool,
   /// The Spotify Connect device playback goes to by default.
   pub spotify_device_id: Option<String>,
+  /// Episode URIs marked played locally (no server-side source exists yet —
+  /// see `docs/fork-feature-shortlist.md` item 5).
+  pub played_episode_uris: Vec<String>,
 }
 
 impl Default for RuntimeState {
@@ -75,6 +78,7 @@ impl Default for RuntimeState {
       radio_stations: Vec::new(),
       community_pin_prompt_shown: false,
       spotify_device_id: None,
+      played_episode_uris: Vec::new(),
     }
   }
 }
@@ -114,6 +118,9 @@ impl RuntimeState {
     if let Some(device_id) = sanitized_device_id(state.spotify_device_id.as_deref()) {
       self.spotify_device_id = Some(device_id);
     }
+    if let Some(played_episode_uris) = &state.played_episode_uris {
+      self.played_episode_uris = sanitized_ids(played_episode_uris);
+    }
   }
 
   pub fn to_persisted(&self) -> PersistedRuntimeState {
@@ -130,6 +137,7 @@ impl RuntimeState {
       community_pin_prompt_shown: Some(self.community_pin_prompt_shown),
       qobuz_bundle_cache: None,
       spotify_device_id: sanitized_device_id(self.spotify_device_id.as_deref()),
+      played_episode_uris: Some(sanitized_ids(&self.played_episode_uris)),
     }
   }
 
@@ -231,6 +239,8 @@ pub struct PersistedRuntimeState {
   pub qobuz_bundle_cache: Option<QobuzBundleCache>,
   #[serde(skip_serializing_if = "Option::is_none")]
   pub spotify_device_id: Option<String>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub played_episode_uris: Option<Vec<String>>,
 }
 
 impl PersistedRuntimeState {
@@ -317,6 +327,13 @@ impl PersistedRuntimeState {
     }
   }
 
+  pub fn played_episode_uri(uri: impl Into<String>) -> Self {
+    Self {
+      played_episode_uris: Some(vec![uri.into()]),
+      ..Default::default()
+    }
+  }
+
   pub fn merge_patch(&mut self, patch: &Self) {
     merge_state_patch(self, patch);
   }
@@ -334,6 +351,7 @@ impl PersistedRuntimeState {
       && self.community_pin_prompt_shown.is_none()
       && self.qobuz_bundle_cache.is_none()
       && self.spotify_device_id.is_none()
+      && self.played_episode_uris.is_none()
   }
 }
 
@@ -496,6 +514,7 @@ fn sanitized_persisted_state(state: &PersistedRuntimeState) -> PersistedRuntimeS
       .clone()
       .filter(QobuzBundleCache::is_complete),
     spotify_device_id: sanitized_device_id(state.spotify_device_id.as_deref()),
+    played_episode_uris: state.played_episode_uris.as_deref().map(sanitized_ids),
   }
 }
 
@@ -545,6 +564,25 @@ fn merge_state_patch(merged: &mut PersistedRuntimeState, patch: &PersistedRuntim
   if let Some(device_id) = sanitized_device_id(patch.spotify_device_id.as_deref()) {
     merged.spotify_device_id = Some(device_id);
   }
+  if let Some(played_episode_uris) = &patch.played_episode_uris {
+    merged.played_episode_uris = Some(merged_ids(
+      merged.played_episode_uris.as_deref().unwrap_or(&[]),
+      played_episode_uris,
+    ));
+  }
+}
+
+/// Unmark one episode as locally played, without sending a stale full list
+/// (mirrors [`save_removing_radio_station`] — the generic sparse-patch merge
+/// in [`save`] is additive-only, so clearing a mark needs its own
+/// read-modify-write).
+pub fn save_removing_played_episode(path: &Path, uri: &str) -> Result<()> {
+  let mut merged = load_for_save(path)?;
+  let uri = uri.trim();
+  let mut uris = merged.played_episode_uris.take().unwrap_or_default();
+  uris.retain(|existing| existing != uri);
+  merged.played_episode_uris = Some(sanitized_ids(&uris));
+  write_state(path, &merged)
 }
 
 fn sanitized_device_id(device_id: Option<&str>) -> Option<String> {
@@ -684,6 +722,7 @@ mod tests {
         oauth_key: "k".to_string(),
       }),
       spotify_device_id: Some("device-a".to_string()),
+      played_episode_uris: Some(vec!["spotify:episode:a".to_string()]),
     };
 
     save(&path, &state).unwrap();
@@ -1084,5 +1123,87 @@ mod tests {
       Some("Groove".to_string())
     );
     assert!(runtime.radio_stations.is_empty());
+  }
+
+  #[test]
+  fn a_played_episode_mark_round_trips_as_a_sparse_patch() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("state.yml");
+    save(&path, &PersistedRuntimeState::volume_percent(42)).unwrap();
+
+    save(
+      &path,
+      &PersistedRuntimeState::played_episode_uri("spotify:episode:one"),
+    )
+    .unwrap();
+
+    let saved = load(&path).unwrap();
+    assert_eq!(
+      saved.played_episode_uris,
+      Some(vec!["spotify:episode:one".to_string()])
+    );
+    assert_eq!(saved.volume_percent, Some(42));
+  }
+
+  #[test]
+  fn marking_the_same_episode_played_twice_does_not_duplicate_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("state.yml");
+
+    save(
+      &path,
+      &PersistedRuntimeState::played_episode_uri("spotify:episode:one"),
+    )
+    .unwrap();
+    save(
+      &path,
+      &PersistedRuntimeState::played_episode_uri("spotify:episode:one"),
+    )
+    .unwrap();
+
+    assert_eq!(
+      load(&path).unwrap().played_episode_uris,
+      Some(vec!["spotify:episode:one".to_string()])
+    );
+  }
+
+  #[test]
+  fn unmarking_a_played_episode_preserves_other_runtime_state_and_other_marks() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("state.yml");
+
+    save(&path, &PersistedRuntimeState::volume_percent(55)).unwrap();
+    save(
+      &path,
+      &PersistedRuntimeState::played_episode_uri("spotify:episode:one"),
+    )
+    .unwrap();
+    save(
+      &path,
+      &PersistedRuntimeState::played_episode_uri("spotify:episode:two"),
+    )
+    .unwrap();
+
+    save_removing_played_episode(&path, " spotify:episode:one ").unwrap();
+
+    let saved = load(&path).unwrap();
+    assert_eq!(
+      saved.played_episode_uris,
+      Some(vec!["spotify:episode:two".to_string()])
+    );
+    assert_eq!(saved.volume_percent, Some(55));
+  }
+
+  #[test]
+  fn unmarking_an_episode_that_was_never_marked_is_a_no_op() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("state.yml");
+    save(&path, &PersistedRuntimeState::volume_percent(10)).unwrap();
+
+    save_removing_played_episode(&path, "spotify:episode:never-marked").unwrap();
+
+    let saved = load(&path).unwrap();
+    assert_eq!(saved.played_episode_uris, Some(Vec::new()));
+    assert_eq!(saved.volume_percent, Some(10));
   }
 }

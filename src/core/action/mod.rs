@@ -225,6 +225,11 @@ pub enum Action {
   FavoriteRadioStation(TrackInfo),
   /// Remove a saved station by `radio:` URI.
   RemoveRadioStation(String),
+  /// Toggle an episode's local "played" mark by URI. Local-only: Spotify's
+  /// internal API has no discoverable per-user played-state source over the
+  /// librespot session (see the SPO-18 investigation write-up), so there is
+  /// nothing to sync.
+  ToggleEpisodePlayed(String),
   /// message, ttl_secs
   Notify(String, u64),
   /// Error message, ttl_secs. Always shown; blocks normal message

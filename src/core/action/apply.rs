@@ -175,6 +175,7 @@ impl App {
       Action::SearchFriendUsers(query) => self.search_friend_users(query),
       Action::FavoriteRadioStation(station) => self.favorite_radio_station(station),
       Action::RemoveRadioStation(uri) => self.remove_saved_radio_station(uri),
+      Action::ToggleEpisodePlayed(uri) => self.toggle_episode_played(uri),
       Action::Notify(msg, ttl) => self.set_status_message(msg, ttl),
       Action::NotifyError(msg, ttl) => self.set_error_status_message(msg, ttl),
       Action::Navigate(target) => apply_navigate(self, target),
