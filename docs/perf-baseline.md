@@ -32,7 +32,7 @@ BENCH_DIR=$HOME/.cache/spotatui-bench-target   # pick any empty, dedicated dir
 | Feature set | Cold (empty target dir) | Warm (no-op rebuild) | Incremental (touch `src/lib.rs`, relink) |
 | --- | --- | --- | --- |
 | slim (`--no-default-features --features telemetry,tui`) | 3m 53s | 0.21s | 2m 43s |
-| default | *pending - see below* | *pending* | *pending* |
+| default | 10m 10s | 0.38s | *pending - see below* |
 
 ```bash
 # Cold
@@ -66,7 +66,7 @@ artifact.
 | Feature set | Binary | Size |
 | --- | --- | --- |
 | slim (`telemetry,tui`) | `$BENCH_DIR/release/spotatui` | 9,248,656 bytes (8.82 MiB) |
-| default | *pending* | *pending* |
+| default | `$BENCH_DIR/release/spotatui` | 19,230,272 bytes (18.34 MiB) |
 
 ```bash
 ls -la "$BENCH_DIR/release/spotatui"
@@ -147,7 +147,20 @@ host load as above):
 | Search | 3615.68 |
 | Stats | 4020.73 |
 
-Release-profile numbers (what actually ships): *pending - see below*.
+Release-profile numbers (what actually ships, same harness, slim release
+binary, `cargo test --release`):
+
+| Screen | us/frame (release) |
+| --- | --- |
+| Home | 393.49 |
+| TrackTable | 206.62 |
+| Search | 236.41 |
+| Stats | 272.86 |
+
+`opt-level = "s"` + LTO cuts frame time by roughly 15-17x versus the
+debug-profile numbers above - expected, since debug carries no inlining and
+no optimization, but it is worth having both numbers on record so a future
+regression check against either profile has a real baseline.
 
 ## Idle wakeups
 
@@ -169,11 +182,10 @@ Both are user-configurable (`tick_rate_milliseconds`, `--tick-rate` flag), so
 
 ## Open items
 
-- [ ] Default-feature cold/warm/incremental build time and binary size -
-      blocked on finishing a clean run; this host had very heavy concurrent
-      build load from other agents while this baseline was collected (load
-      average ~15 on 12 cores, several GB of swap in use). Re-run the
-      commands above with no `--no-default-features --features telemetry,tui`
-      flags once a clean window is available.
-- [ ] Release-profile frame-render numbers (the debug-profile table above
-      stands in for now; same harness, add `--release` to the test command).
+- [ ] Default-feature **incremental** rebuild time (touch `src/lib.rs`, full
+      LTO relink) - cold/warm numbers and binary size are already in the
+      table above; only the third column is still running. This host had
+      very heavy concurrent build load from other agents while this baseline
+      was collected (load average swung 7-28 on 12 cores, several GB of swap
+      in use throughout) - treat the wall-clock numbers in this doc as upper
+      bounds, not a quiet-machine floor.
