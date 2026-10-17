@@ -32,7 +32,7 @@ BENCH_DIR=$HOME/.cache/spotatui-bench-target   # pick any empty, dedicated dir
 | Feature set | Cold (empty target dir) | Warm (no-op rebuild) | Incremental (touch `src/lib.rs`, relink) |
 | --- | --- | --- | --- |
 | slim (`--no-default-features --features telemetry,tui`) | 3m 53s | 0.21s | 2m 43s |
-| default | 10m 10s | 0.38s | *pending - see below* |
+| default | 10m 10s | 0.38s | 4m 42s |
 
 ```bash
 # Cold
@@ -54,9 +54,11 @@ Replace `--no-default-features --features telemetry,tui` with no flags at all
 for the default feature set (`cargo build --release --locked --target-dir
 "$BENCH_DIR"`).
 
-The incremental number (2m 43s to relink after touching one line) is the
-headline cost of `lto = true` + `codegen-units = 1`: changing a single line in
-the crate re-links the entire release binary under LTO. That is why
+The incremental numbers (2m 43s slim, 4m 42s default, to relink after
+touching one line) are the headline cost of `lto = true` +
+`codegen-units = 1`: changing a single line in the crate re-links the entire
+release binary under LTO, and the default feature set has more code to link
+through (librespot/OAuth, etc.) so its relink costs more. That is why
 `AGENTS.md` points contributors at plain `cargo build`/`cargo test` (dev
 profile, no LTO) for iteration and reserves `--release` for the final
 artifact.
@@ -182,10 +184,12 @@ Both are user-configurable (`tick_rate_milliseconds`, `--tick-rate` flag), so
 
 ## Open items
 
-- [ ] Default-feature **incremental** rebuild time (touch `src/lib.rs`, full
-      LTO relink) - cold/warm numbers and binary size are already in the
-      table above; only the third column is still running. This host had
-      very heavy concurrent build load from other agents while this baseline
-      was collected (load average swung 7-28 on 12 cores, several GB of swap
-      in use throughout) - treat the wall-clock numbers in this doc as upper
-      bounds, not a quiet-machine floor.
+None - all numbers above (slim and default feature sets: cold/warm/incremental
+build time, binary size, tests, startup, frame render, idle wakeups) are
+filled in. This host had very heavy concurrent build load from other agents
+while most of this baseline was collected (load average swung 7-28 on 12
+cores, several GB of swap in use, and the host rebooted twice mid-measurement)
+- treat the wall-clock numbers in this doc as upper bounds from a noisy,
+shared machine, not a quiet-machine floor. The default-feature incremental
+number was the exception, captured on a freshly rebooted, otherwise-idle host
+(load average ~1.1).
