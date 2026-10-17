@@ -881,6 +881,14 @@ pub trait LibraryNetwork {
   async fn current_user_saved_tracks_contains(&mut self, ids: Vec<TrackId<'static>>);
   async fn fetch_all_playlist_tracks_and_sort(&mut self, playlist_id: PlaylistId<'static>);
   async fn create_new_playlist(&mut self, name: String, track_ids: Vec<TrackId<'static>>);
+  /// Rename and/or redescribe an existing playlist. `description: None` leaves
+  /// the current description alone.
+  async fn update_playlist_details(
+    &mut self,
+    id: String,
+    name: String,
+    description: Option<String>,
+  );
 }
 
 // Private helper methods
@@ -2072,6 +2080,31 @@ impl LibraryNetwork for Network {
     }
 
     let status = format!("Playlist \"{}\" created!", name);
+    self.show_status_message(status, 4).await;
+  }
+
+  async fn update_playlist_details(
+    &mut self,
+    id: String,
+    name: String,
+    description: Option<String>,
+  ) {
+    let mut body = json!({ "name": name });
+    if let Some(description) = description {
+      body["description"] = json!(description);
+    }
+    let endpoint = format!("playlists/{id}");
+    if let Err(e) = spotify_api_request_json_for(Method::PUT, &endpoint, &[], Some(body)).await {
+      self.handle_error(e).await;
+      return;
+    }
+
+    {
+      let mut app = self.app.lock().await;
+      app.dispatch(IoEvent::GetPlaylists);
+    }
+
+    let status = format!("Playlist \"{}\" updated", name);
     self.show_status_message(status, 4).await;
   }
 }

@@ -204,6 +204,13 @@ pub enum IoEvent {
   SearchTracksForPlaylist(String),
   /// Create a new playlist: playlist name, track ids/URIs.
   CreateNewPlaylist(String, Vec<String>),
+  /// Rename and/or redescribe an existing playlist: playlist id, new name,
+  /// new description (`None` leaves the current description alone).
+  UpdatePlaylistDetails {
+    id: String,
+    name: String,
+    description: Option<String>,
+  },
   /// Fetch the current user's own friend code from spotatui.com
   GetFriendCode,
   /// Fetch the current user's friends list from spotatui.com
@@ -1026,6 +1033,13 @@ impl Network {
         self
           .create_new_playlist(name, ids::track_ids(&track_ids))
           .await;
+      }
+      IoEvent::UpdatePlaylistDetails {
+        id,
+        name,
+        description,
+      } => {
+        self.update_playlist_details(id, name, description).await;
       }
       IoEvent::GetFriendCode => {
         friends::handle_get_friend_code(self).await;

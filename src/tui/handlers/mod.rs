@@ -13,6 +13,7 @@ mod cover_art_view;
 mod create_playlist;
 mod dialog;
 mod discover;
+mod edit_playlist_details;
 mod empty;
 mod episode_table;
 mod error_screen;
@@ -470,6 +471,7 @@ fn is_input_mode(app: &App) -> bool {
       | ActiveBlock::AnnouncementPrompt
       | ActiveBlock::ExitPrompt
       | ActiveBlock::CreatePlaylistForm
+      | ActiveBlock::EditPlaylistDetailsForm
       | ActiveBlock::RecapPrompt
       | ActiveBlock::CommunityPinPrompt
   ) || {
@@ -584,6 +586,9 @@ fn handle_block_events(key: Key, app: &mut App) {
     ActiveBlock::CreatePlaylistForm => {
       create_playlist::handler(key, app);
     }
+    ActiveBlock::EditPlaylistDetailsForm => {
+      edit_playlist_details::handler(key, app);
+    }
     ActiveBlock::Friends => {
       friends::handler(key, app);
     }
@@ -675,6 +680,9 @@ fn handle_escape(app: &mut App) {
     }
     ActiveBlock::CreatePlaylistForm => {
       create_playlist::handler(Key::Esc, app);
+    }
+    ActiveBlock::EditPlaylistDetailsForm => {
+      edit_playlist_details::handler(Key::Esc, app);
     }
     ActiveBlock::Friends => {
       friends::handler(Key::Esc, app);

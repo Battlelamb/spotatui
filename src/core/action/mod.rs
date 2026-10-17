@@ -166,6 +166,15 @@ pub enum Action {
     name: String,
     track_uris: Vec<String>,
   },
+  /// Rename and/or redescribe an existing Spotify playlist. `description:
+  /// None` leaves the current description alone (there is no cached copy of
+  /// it to diff against, so the edit form only sends one when the user
+  /// actually typed something).
+  EditPlaylistDetails {
+    id: String,
+    name: String,
+    description: Option<String>,
+  },
   /// Create a playlist in the local YouTube playlists file; a no-op without
   /// the `youtube` feature. [`Action::CreatePlaylist`] stays Spotify-only.
   CreateYouTubePlaylist(String),

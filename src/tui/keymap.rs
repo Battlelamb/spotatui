@@ -366,6 +366,7 @@ pub fn help_entries() -> Vec<HelpEntry> {
     .needs(SPOTIFY),
     row("Remove saved show", Literal("D"), "Library -> Podcasts").needs(SPOTIFY),
     row("Delete saved playlist", Literal("D"), "Playlist").needs(PLAYLIST_WRITE),
+    row("Edit playlist name/description", Literal("E"), "Playlist").needs(PLAYLIST_WRITE),
     row(
       "Mirror playlist onto another source",
       Literal("m"),
@@ -593,6 +594,7 @@ pub fn default_binding(action: &Action) -> Exposure<TuiSurface> {
       literal("<Ctrl+f>, then <Enter>", "Track table (playlist views)")
     }
     Action::CreatePlaylist { .. } => literal(ENTER, "Create playlist form"),
+    Action::EditPlaylistDetails { .. } => literal("E", "Playlist"),
     Action::CreateYouTubePlaylist(_) => literal(ENTER, "Create playlist form"),
     Action::SearchTracksForPlaylist(_) => literal(ENTER, "Create playlist form"),
     Action::AddTrackToPlaylist { .. } => literal(ENTER, "Add to playlist picker"),
@@ -1147,6 +1149,11 @@ mod tests {
       Action::CreatePlaylist {
         name: text(),
         track_uris: vec![],
+      },
+      Action::EditPlaylistDetails {
+        id: text(),
+        name: text(),
+        description: Some(text()),
       },
       Action::CreateYouTubePlaylist(text()),
       Action::SearchTracksForPlaylist(text()),

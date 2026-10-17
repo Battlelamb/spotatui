@@ -684,6 +684,7 @@ pub fn route_name(route: &crate::core::app::Route) -> String {
     RouteId::Queue => "queue",
     RouteId::Party => "party",
     RouteId::CreatePlaylist => "create_playlist",
+    RouteId::EditPlaylistDetails => "edit_playlist_details",
     RouteId::Friends => "friends",
     RouteId::LocalBrowser => "local_browser",
     RouteId::Stats => "stats",

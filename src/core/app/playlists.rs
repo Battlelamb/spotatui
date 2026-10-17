@@ -47,6 +47,14 @@ pub enum CreatePlaylistFocus {
   AddedTracks,
 }
 
+/// Which field the "Edit Playlist Details" form has focus on.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub enum EditPlaylistDetailsFocus {
+  #[default]
+  Name,
+  Description,
+}
+
 impl App {
   // The per-source sidebar lists, part of the Library display state.
 
@@ -132,6 +140,14 @@ impl App {
     self.view.create_playlist_search_cursor = 0;
     self.view.create_playlist_selected_result = 0;
     self.view.create_playlist_focus = CreatePlaylistFocus::SearchInput;
+  }
+
+  /// Reset the edit-playlist-details form; the caller pops the frame.
+  pub fn clear_edit_playlist_details_form_state(&mut self) {
+    self.view.edit_playlist_details_id = String::new();
+    self.view.edit_playlist_details_name = Vec::new();
+    self.view.edit_playlist_details_description = Vec::new();
+    self.view.edit_playlist_details_focus = EditPlaylistDetailsFocus::Name;
   }
 
   pub fn playlist_is_editable(&self, playlist: &PlaylistInfo) -> bool {

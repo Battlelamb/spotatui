@@ -193,6 +193,16 @@ pub struct ViewState {
   pub create_playlist_selected_result: usize,
   pub create_playlist_focus: CreatePlaylistFocus,
 
+  // Edit Playlist Details form state
+  /// Spotify id of the playlist being edited.
+  pub edit_playlist_details_id: String,
+  pub edit_playlist_details_name: Vec<char>,
+  /// Left blank unless the user types a replacement: there is no cached copy
+  /// of the current description to prefill (the sidebar list never fetches
+  /// it), so an untouched field means "leave the description alone".
+  pub edit_playlist_details_description: Vec<char>,
+  pub edit_playlist_details_focus: EditPlaylistDetailsFocus,
+
   // Plugin surfaces
   /// Vertical scroll for the focused plugin screen.
   pub plugin_screen_scroll: u16,

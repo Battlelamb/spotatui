@@ -5,6 +5,7 @@ pub mod audio_analysis;
 pub mod columns;
 pub mod create_playlist;
 pub mod discover;
+pub mod edit_playlist_details;
 pub mod friends;
 pub mod help;
 pub mod home;
@@ -29,6 +30,7 @@ use ratatui::{layout::Rect, Frame};
 pub use self::artist::draw_artist_albums;
 pub use self::create_playlist::draw_create_playlist_form;
 pub use self::discover::draw_discover;
+pub use self::edit_playlist_details::draw_edit_playlist_details_form;
 pub use self::friends::draw_friends;
 pub use self::home::draw_home;
 pub use self::library::draw_user_block;
@@ -146,6 +148,8 @@ fn draw_route_content(f: &mut Frame<'_>, app: &App, content_area: Rect) {
     | RouteId::PluginScreen(_) => {} // These are drawn outside the main routed content area.
     RouteId::Dialog => {}         // This is handled in draw_dialog.
     RouteId::CreatePlaylist => {} // This is drawn as an overlay via draw_create_playlist_form.
+    // This is drawn as an overlay via draw_edit_playlist_details_form.
+    RouteId::EditPlaylistDetails => {}
   };
 }
 

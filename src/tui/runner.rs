@@ -663,6 +663,10 @@ pub async fn start_ui(
             ui::draw_main_layout(f, &app);
             ui::draw_create_playlist_form(f, &app);
           }
+          ActiveBlock::EditPlaylistDetailsForm => {
+            ui::draw_main_layout(f, &app);
+            ui::draw_edit_playlist_details_form(f, &app);
+          }
           _ => ui::draw_main_layout(f, &app),
         }
 

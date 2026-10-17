@@ -120,6 +120,17 @@ impl App {
       Action::CreatePlaylist { name, track_uris } => {
         self.dispatch(IoEvent::CreateNewPlaylist(name, track_uris));
       }
+      Action::EditPlaylistDetails {
+        id,
+        name,
+        description,
+      } => {
+        self.dispatch(IoEvent::UpdatePlaylistDetails {
+          id,
+          name,
+          description,
+        });
+      }
       Action::CreateYouTubePlaylist(name) => {
         self.dispatch(IoEvent::CreateYouTubePlaylist(name));
       }

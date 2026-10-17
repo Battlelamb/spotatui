@@ -77,6 +77,7 @@ pub enum ActiveBlock {
   Queue,
   Party,
   CreatePlaylistForm,
+  EditPlaylistDetailsForm,
   Friends,
   LocalBrowser,
   Stats,
@@ -157,6 +158,7 @@ pub enum RouteId {
   Queue,
   Party,
   CreatePlaylist,
+  EditPlaylistDetails,
   Friends,
   /// Only reachable when `local-files` is built in (the sidebar row that opens it
   /// is gated on that feature).

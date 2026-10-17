@@ -193,6 +193,11 @@ pub fn handler(key: Key, app: &mut App) {
         }
       }
     }
+    // Editing name/description is a Spotify-only (PlaylistWriter) action, same
+    // gate as deleting.
+    Key::Char('E') if app.active_source == Source::Spotify => {
+      open_edit_playlist_details(app);
+    }
     Key::Char('m')
       if app
         .availability(Requirement::Capability(Capability::PlaylistSync))
@@ -202,6 +207,39 @@ pub fn handler(key: Key, app: &mut App) {
     }
     _ => {}
   }
+}
+
+/// Opens the edit-details form on the highlighted sidebar playlist, prefilled
+/// with its cached name. A no-op on the "+ Add Playlist" row, a folder row, or
+/// a playlist the current user cannot edit.
+fn open_edit_playlist_details(app: &mut App) {
+  let Some(selected_idx) = app.view.selected_playlist_index else {
+    return;
+  };
+  let Some(index) = selected_idx.checked_sub(1) else {
+    return;
+  };
+  let Some(PlaylistFolderItem::Playlist { index, .. }) = app.get_playlist_display_item_at(index)
+  else {
+    return;
+  };
+  let Some(playlist) = app.all_playlists().get(*index) else {
+    return;
+  };
+  if !app.playlist_is_editable(playlist) {
+    app.set_status_message("Can't edit this playlist's details", 4);
+    return;
+  }
+  let Some(id) = playlist.id.clone() else {
+    return;
+  };
+  let name = playlist.name.clone();
+  app.view.edit_playlist_details_id = id;
+  app.view.edit_playlist_details_name = name.chars().collect();
+  app.push_navigation_stack(
+    RouteId::EditPlaylistDetails,
+    ActiveBlock::EditPlaylistDetailsForm,
+  );
 }
 
 /// The down key's cursor move, named for the mouse wheel.

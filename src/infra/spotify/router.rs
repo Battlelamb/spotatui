@@ -36,6 +36,7 @@ enum Route {
   UserPlaylists,
   CreatePlaylist,
   Playlist(String),
+  UpdatePlaylistDetails(String),
   PlaylistItems(String),
   AddPlaylistItems(String),
   RemovePlaylistItems(String),
@@ -101,6 +102,7 @@ impl Route {
       ("GET", ["me", "playlists"]) => Self::UserPlaylists,
       ("POST", ["me", "playlists"]) => Self::CreatePlaylist,
       ("GET", ["playlists", playlist]) => Self::Playlist(id(playlist)),
+      ("PUT", ["playlists", playlist]) => Self::UpdatePlaylistDetails(id(playlist)),
       ("GET", ["playlists", playlist, "items" | "tracks"]) => Self::PlaylistItems(id(playlist)),
       ("POST", ["playlists", playlist, "items" | "tracks"]) => Self::AddPlaylistItems(id(playlist)),
       ("DELETE", ["playlists", playlist, "items" | "tracks"]) => {
@@ -205,6 +207,7 @@ async fn run(
     Route::UserPlaylists => playlists::user_playlists(session, query).await,
     Route::CreatePlaylist => playlists::create(session, body).await,
     Route::Playlist(id) => playlists::playlist(session, &id).await,
+    Route::UpdatePlaylistDetails(id) => playlists::update_details(session, &id, body).await,
     Route::PlaylistItems(id) => playlists::playlist_items(session, &id, query).await,
     Route::AddPlaylistItems(id) => playlists::add_items(session, &id, body).await,
     Route::RemovePlaylistItems(id) => playlists::remove_items(session, &id, body).await,
@@ -358,6 +361,25 @@ mod tests {
       .downcast::<SpotifyApiError>()
       .unwrap();
     assert_eq!(error.status, StatusCode::UNAUTHORIZED);
+  }
+
+  #[test]
+  fn a_playlist_put_is_update_details_not_create() {
+    assert_eq!(
+      Route::parse(&Method::PUT, "playlists/abc"),
+      Some(Route::UpdatePlaylistDetails("abc".into()))
+    );
+    // Different segment shape: "me/playlists" (create) vs "playlists/{id}"
+    // (update) never collide.
+    assert_eq!(
+      Route::parse(&Method::POST, "me/playlists"),
+      Some(Route::CreatePlaylist)
+    );
+    assert_eq!(Route::parse(&Method::PUT, "me/playlists"), None);
+    assert_eq!(
+      Route::parse(&Method::GET, "playlists/abc"),
+      Some(Route::Playlist("abc".into()))
+    );
   }
 
   #[test]

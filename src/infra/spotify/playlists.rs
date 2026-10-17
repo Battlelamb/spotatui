@@ -544,6 +544,38 @@ pub async fn create(session: &SpotifySession, body: Option<&Value>) -> anyhow::R
   ))
 }
 
+/// `name`/`description` to change, from a `PUT playlists/{id}` body. `None`
+/// for a key means "leave it alone" (absent from the body); `Some("")` is a
+/// deliberate clear, same as the official Web API's "Change Playlist
+/// Details". At least one of the two must be given.
+fn details_update(body: Option<&Value>) -> anyhow::Result<(Option<&str>, Option<&str>)> {
+  let name = body.and_then(|body| body["name"].as_str());
+  let description = body.and_then(|body| body["description"].as_str());
+  anyhow::ensure!(
+    name.is_some() || description.is_some(),
+    api_error(StatusCode::BAD_REQUEST, "Nothing to update")
+  );
+  Ok((name, description))
+}
+
+/// `PUT playlists/{id}`: rename and/or redescribe an existing playlist.
+/// Public/private and collaborative flags are a separate rootlist operation,
+/// not covered here.
+pub async fn update_details(
+  session: &SpotifySession,
+  id: &str,
+  body: Option<&Value>,
+) -> anyhow::Result<Value> {
+  let (name, description) = details_update(body)?;
+  let current = fetch_playlist(session, id, 0, 1).await?;
+  let changes = list_changes(
+    session,
+    current.revision(),
+    vec![rename_op(name, description)],
+  );
+  post_changes(session, id, &changes).await
+}
+
 async fn add_to_rootlist(
   session: &SpotifySession,
   uri: &str,
@@ -747,5 +779,31 @@ mod tests {
   fn a_playlist_id_must_be_base62() {
     assert!(playlist_id("37i9dQZF1DXcBWIGoYBM5M").is_ok());
     assert!(playlist_id("not-an-id!").is_err());
+  }
+
+  #[test]
+  fn details_update_reads_only_the_given_fields() {
+    let both = json!({ "name": "Road Trip", "description": "Summer 2026" });
+    assert_eq!(
+      details_update(Some(&both)).unwrap(),
+      (Some("Road Trip"), Some("Summer 2026"))
+    );
+    let name_only = json!({ "name": "Road Trip" });
+    assert_eq!(
+      details_update(Some(&name_only)).unwrap(),
+      (Some("Road Trip"), None)
+    );
+    // An explicit empty string is a deliberate clear, not "absent".
+    let clear_description = json!({ "description": "" });
+    assert_eq!(
+      details_update(Some(&clear_description)).unwrap(),
+      (None, Some(""))
+    );
+  }
+
+  #[test]
+  fn details_update_rejects_an_empty_body() {
+    assert!(details_update(None).is_err());
+    assert!(details_update(Some(&json!({}))).is_err());
   }
 }

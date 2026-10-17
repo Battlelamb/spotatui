@@ -562,6 +562,30 @@ fn create_playlist_dispatches_create() {
 }
 
 #[test]
+fn edit_playlist_details_dispatches_update() {
+  let (mut app, rx) = app_with_channel();
+
+  app.apply(Action::EditPlaylistDetails {
+    id: "37i9dQZF1DXcBWIGoYBM5M".to_string(),
+    name: "Road Trip".to_string(),
+    description: Some("Summer 2026".to_string()),
+  });
+
+  match rx.try_recv() {
+    Ok(IoEvent::UpdatePlaylistDetails {
+      id,
+      name,
+      description,
+    }) => {
+      assert_eq!(id, "37i9dQZF1DXcBWIGoYBM5M");
+      assert_eq!(name, "Road Trip");
+      assert_eq!(description, Some("Summer 2026".to_string()));
+    }
+    _other => panic!("expected UpdatePlaylistDetails (IoEvent is not Debug)"),
+  }
+}
+
+#[test]
 fn add_track_to_playlist_dispatches() {
   let (mut app, rx) = app_with_channel();
 
