@@ -426,6 +426,16 @@ pub fn handler(key: Key, app: &mut App) {
           app.apply(Action::QueueTrack(track));
         }
       }
+      _ if key == app.user_config.keys.play_next => {
+        let track = app
+          .artist
+          .as_ref()
+          .filter(|artist| artist.artist_selected_block == ArtistBlock::TopTracks)
+          .and_then(selected_top_track);
+        if let Some(track) = track {
+          app.apply(Action::QueueTrackNext(track));
+        }
+      }
       _ => {}
     };
   }

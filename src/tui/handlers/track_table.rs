@@ -1,6 +1,7 @@
 use super::common_key_events;
 use crate::core::action::{Action, ListTarget};
 use crate::core::app::{App, TrackTable, TrackTableContext};
+use crate::core::plugin_api::TrackInfo;
 use crate::tui::event::Key;
 use rspotify::prelude::Id;
 
@@ -128,6 +129,7 @@ pub fn handler(key: Key, app: &mut App) {
       handle_recommended_tracks(app);
     }
     _ if key == app.user_config.keys.add_item_to_queue => on_queue(app),
+    _ if key == app.user_config.keys.play_next => on_queue_next(app),
     // Open sort menu
     Key::Char(',') => {
       super::sort_menu::open_sort_menu(app, crate::core::sort::SortContext::PlaylistTracks);
@@ -337,23 +339,34 @@ fn on_enter(app: &mut App) {
   };
 }
 
-fn on_queue(app: &mut App) {
-  // Every context except AlbumSearch holds full `TrackInfo` rows, so the queue
-  // action collapses to one path: clone the selected row and hand it to the
-  // native cross-source queue, which routes by URI scheme (Spotify tracks on an
-  // external device still fall back to the Web-API queue). AlbumSearch rows lack
-  // full track info, so it stays a no-op.
+/// The selected row, when the track table holds full `TrackInfo` (every
+/// context except `AlbumSearch`, whose rows lack it). Shared by both queue
+/// actions below.
+fn selected_queueable_track(app: &App) -> Option<TrackInfo> {
   match app.track_table.context {
-    Some(TrackTableContext::AlbumSearch) | None => return,
-    Some(_) => {}
+    Some(TrackTableContext::AlbumSearch) | None => None,
+    Some(_) => app
+      .track_table
+      .tracks
+      .get(app.view.track_table_index)
+      .cloned(),
   }
-  if let Some(track) = app
-    .track_table
-    .tracks
-    .get(app.view.track_table_index)
-    .cloned()
-  {
+}
+
+fn on_queue(app: &mut App) {
+  // Clone the selected row and hand it to the native cross-source queue,
+  // which routes by URI scheme (Spotify tracks on an external device still
+  // fall back to the Web-API queue).
+  if let Some(track) = selected_queueable_track(app) {
     app.apply(Action::QueueTrack(track));
+  }
+}
+
+fn on_queue_next(app: &mut App) {
+  // Same selection as `on_queue`, but inserted ahead of the rest of the queue
+  // instead of appended.
+  if let Some(track) = selected_queueable_track(app) {
+    app.apply(Action::QueueTrackNext(track));
   }
 }
 
@@ -537,7 +550,7 @@ mod tests {
   }
 
   #[test]
-  fn saved_tracks_queue_pushes_selected_row_to_native_queue() {
+  fn saved_tracks_queue_appends_then_play_next_inserts_ahead_of_it() {
     let (mut app, rx) = app_with_saved_tracks();
     let first_page = saved_tracks_page(
       0,
@@ -576,6 +589,21 @@ mod tests {
       Some("spotify:track:0000000000000000000004")
     );
     assert!(rx.try_recv().is_err());
+
+    // Reuses the same table and native queue: picking a different row and
+    // playing it next must jump ahead of what `on_queue` already appended,
+    // not land at the tail alongside it.
+    app.view.track_table_index = 1;
+    on_queue_next(&mut app);
+    assert_eq!(app.native_queue.len(), 2);
+    assert_eq!(
+      app.native_queue[0].uri.as_deref(),
+      Some("spotify:track:0000000000000000000002")
+    );
+    assert_eq!(
+      app.native_queue[1].uri.as_deref(),
+      Some("spotify:track:0000000000000000000004")
+    );
   }
 
   #[test]

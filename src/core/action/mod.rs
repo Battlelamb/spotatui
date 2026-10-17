@@ -122,6 +122,12 @@ pub enum Action {
   /// Add one track to the native cross-source queue (the queue key). Distinct
   /// from [`Action::AddToQueue`], the Spotify Web API queue.
   QueueTrack(TrackInfo),
+  /// Insert one track at the head of the native cross-source queue so it
+  /// plays next, instead of at the tail like [`Action::QueueTrack`]. Falls
+  /// back to appending via the Spotify Web API queue when no native sink can
+  /// reach the track (an external Connect device): that API has no
+  /// insert-after-current primitive, only append.
+  QueueTrackNext(TrackInfo),
   /// Jump to one native-queue item, addressed by URI with the 0-based position
   /// as the tie-breaker for duplicates.
   PlayQueueItem {

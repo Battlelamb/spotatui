@@ -8,6 +8,21 @@ pub struct QueueState {
   pub queue: Vec<PlayableInfo>,
 }
 
+/// Where [`App::validate_queue_insert`] routes a track: the shared guard
+/// checks both [`App::add_track_to_native_queue`] and
+/// [`App::add_track_to_native_queue_next`] run before deciding *where* to put
+/// the track (append vs. insert-at-head is each caller's own concern).
+enum QueueRoute {
+  /// A guard rejected the track; the explanatory status message is already set.
+  Rejected,
+  /// No native sink can play this URI (a Spotify track on an external Connect
+  /// device): falls back to the Spotify Web-API queue, which only supports
+  /// append.
+  WebApi(String),
+  /// Safe to insert into [`App::native_queue`].
+  Native,
+}
+
 impl App {
   /// Add an item to the Spotify Web API queue of the active device.
   pub(crate) fn add_to_spotify_queue(&mut self, uri: String) {
@@ -23,29 +38,27 @@ impl App {
     }
   }
 
-  /// Add a track to the native cross-source queue.
-  ///
-  /// Rejects tracks with no URI and radio streams (a live stream is not a finite
-  /// track). Spotify tracks on an external Connect device keep today's Web-API
-  /// queue behavior (there is no native sink to play them through); everything
-  /// else is pushed onto [`Self::native_queue`].
-  pub fn add_track_to_native_queue(&mut self, track: TrackInfo) {
+  /// Shared guard checks for both native-queue insert paths (Apple Music
+  /// ownership, a missing URI, a radio stream, an Apple Music URI, and a
+  /// Spotify track on an external Connect device). Sets the rejection status
+  /// message itself; callers act on the returned [`QueueRoute`].
+  fn validate_queue_insert(&mut self, track: &TrackInfo) -> QueueRoute {
     // Music keeps its own queue, which spotatui can't reach.
     if self.apple_music_owns_playback() {
       self.set_status_message(crate::core::queue::APPLE_MUSIC_QUEUE_UNSUPPORTED, 4);
-      return;
+      return QueueRoute::Rejected;
     }
     let Some(uri) = track.uri.clone() else {
       self.set_status_message("Cannot queue: track has no URI", 3);
-      return;
+      return QueueRoute::Rejected;
     };
     if uri.starts_with("radio:") {
       self.set_status_message("Radio stations can't be queued", 3);
-      return;
+      return QueueRoute::Rejected;
     }
     if uri.starts_with("applemusic:") {
       self.set_status_message(crate::core::queue::APPLE_MUSIC_QUEUE_UNSUPPORTED, 3);
-      return;
+      return QueueRoute::Rejected;
     }
     // A Spotify track controlled on an external device has no native sink to
     // play through, so fall back to the Spotify Web-API queue.
@@ -54,22 +67,77 @@ impl App {
       crate::core::queue::QueueItemSource::Spotify
     ) && self.spotify_external_device_active()
     {
-      self.dispatch(IoEvent::AddItemToQueue(uri));
-      return;
+      return QueueRoute::WebApi(uri);
     }
-    let name = track.name.clone();
-    self.native_queue.push(track);
-    info!(
-      "queued {uri} at position {} of the native queue",
-      self.native_queue.len()
-    );
-    self.set_status_message(format!("Queued: {name}"), 3);
-    // Keep the Spotify mirror queue ([`Self::queue`]) current while a native
-    // Spotify context is playing: it is the snapshot source for the resume
-    // target when this newly-queued item later suspends the context.
-    #[cfg(feature = "streaming")]
-    if self.is_native_streaming_active_for_playback() && !self.queue_owns_playback() {
-      self.dispatch(IoEvent::GetQueue);
+    QueueRoute::Native
+  }
+
+  /// Add a track to the native cross-source queue.
+  ///
+  /// Rejects tracks with no URI and radio streams (a live stream is not a finite
+  /// track). Spotify tracks on an external Connect device keep today's Web-API
+  /// queue behavior (there is no native sink to play them through); everything
+  /// else is pushed onto [`Self::native_queue`].
+  pub fn add_track_to_native_queue(&mut self, track: TrackInfo) {
+    match self.validate_queue_insert(&track) {
+      QueueRoute::Rejected => {}
+      QueueRoute::WebApi(uri) => self.dispatch(IoEvent::AddItemToQueue(uri)),
+      QueueRoute::Native => {
+        let uri = track.uri.clone().unwrap_or_default();
+        let name = track.name.clone();
+        self.native_queue.push(track);
+        info!(
+          "queued {uri} at position {} of the native queue",
+          self.native_queue.len()
+        );
+        self.set_status_message(format!("Queued: {name}"), 3);
+        // Keep the Spotify mirror queue ([`Self::queue`]) current while a native
+        // Spotify context is playing: it is the snapshot source for the resume
+        // target when this newly-queued item later suspends the context.
+        #[cfg(feature = "streaming")]
+        if self.is_native_streaming_active_for_playback() && !self.queue_owns_playback() {
+          self.dispatch(IoEvent::GetQueue);
+        }
+      }
+    }
+  }
+
+  /// Add a track to the *head* of the native cross-source queue, so it plays
+  /// next instead of last like [`Self::add_track_to_native_queue`]. Runs the
+  /// exact same guards (Apple Music ownership, missing URI, radio, an Apple
+  /// Music URI).
+  ///
+  /// Spotify's own Web API queue endpoint
+  /// (`POST /me/player/queue`) only supports append — there is no
+  /// insert-after-current primitive, so a Spotify track on an external
+  /// Connect device falls back to the same append behavior as
+  /// [`Self::add_track_to_native_queue`], with a status message explaining
+  /// the fallback rather than claiming to have reordered a queue this code
+  /// cannot touch.
+  pub fn add_track_to_native_queue_next(&mut self, track: TrackInfo) {
+    match self.validate_queue_insert(&track) {
+      QueueRoute::Rejected => {}
+      QueueRoute::WebApi(uri) => {
+        self.dispatch(IoEvent::AddItemToQueue(uri));
+        self.set_status_message(
+          "Play Next isn't available on a connected device; added to queue instead",
+          4,
+        );
+      }
+      QueueRoute::Native => {
+        let uri = track.uri.clone().unwrap_or_default();
+        let name = track.name.clone();
+        self.native_queue.insert(0, track);
+        info!("queued {uri} next, at the head of the native queue");
+        self.set_status_message(format!("{name} will play next"), 3);
+        // Keep the Spotify mirror queue ([`Self::queue`]) current while a native
+        // Spotify context is playing: it is the snapshot source for the resume
+        // target when this newly-queued item later suspends the context.
+        #[cfg(feature = "streaming")]
+        if self.is_native_streaming_active_for_playback() && !self.queue_owns_playback() {
+          self.dispatch(IoEvent::GetQueue);
+        }
+      }
     }
   }
 
@@ -402,6 +470,100 @@ mod tests {
       IoEvent::AddItemToQueue(uri) => assert_eq!(uri, "spotify:track:abc"),
       _ => panic!("expected AddItemToQueue dispatch"),
     }
+  }
+
+  #[test]
+  fn add_track_to_native_queue_next_inserts_ahead_of_existing_items() {
+    let (tx, rx) = channel();
+    let mut app = App::new(tx, UserConfig::new(), Some(SystemTime::now()));
+    app.add_track_to_native_queue(queue_track(Some("subsonic:track:1"), "First"));
+    app.add_track_to_native_queue_next(queue_track(Some("subsonic:track:2"), "Jumps the line"));
+    assert_eq!(app.native_queue.len(), 2);
+    assert_eq!(app.native_queue[0].name, "Jumps the line");
+    assert_eq!(app.native_queue[1].name, "First");
+    // No Web-API dispatch for a non-Spotify item.
+    assert!(rx.try_recv().is_err());
+  }
+
+  #[test]
+  fn add_track_to_native_queue_next_rejects_missing_uri() {
+    let (tx, rx) = channel();
+    let mut app = App::new(tx, UserConfig::new(), Some(SystemTime::now()));
+    app.add_track_to_native_queue_next(queue_track(None, "No URI"));
+    assert!(app.native_queue.is_empty());
+    assert!(rx.try_recv().is_err());
+  }
+
+  #[test]
+  fn add_track_to_native_queue_next_rejects_radio() {
+    let (tx, rx) = channel();
+    let mut app = App::new(tx, UserConfig::new(), Some(SystemTime::now()));
+    app.add_track_to_native_queue_next(queue_track(Some("radio:https://example.com/live"), "Live"));
+    assert!(app.native_queue.is_empty());
+    assert!(rx.try_recv().is_err());
+  }
+
+  #[test]
+  fn add_track_to_native_queue_next_rejects_an_apple_music_track() {
+    let (tx, rx) = channel();
+    let mut app = App::new(tx, UserConfig::new(), Some(SystemTime::now()));
+    app.add_track_to_native_queue_next(queue_track(Some("applemusic:0123456789ABCDEF"), "Song"));
+    assert!(app.native_queue.is_empty());
+    assert_eq!(
+      app.status_message(),
+      Some(crate::core::queue::APPLE_MUSIC_QUEUE_UNSUPPORTED)
+    );
+    // Never handed to the Spotify Web-API queue either.
+    assert!(rx.try_recv().is_err());
+  }
+
+  /// Spotify's Web API queue endpoint only supports append — there is no
+  /// insert-after-current primitive — so "Play Next" on an external Connect
+  /// device must fall back to the same append behavior as "Add to Queue",
+  /// with a status message that says so instead of silently reusing "Added
+  /// to queue" wording that implies a reorder happened.
+  #[test]
+  fn add_track_to_native_queue_next_spotify_external_device_falls_back_to_append_with_an_explanation(
+  ) {
+    let (tx, rx) = channel();
+    let mut app = App::new(tx, UserConfig::new(), Some(SystemTime::now()));
+    // A Spotify context with no native streaming device reads as external.
+    app.current_playback_context = Some(make_external_context());
+    app.add_track_to_native_queue_next(queue_track(Some("spotify:track:abc"), "Spotify Song"));
+    // Routed to the Web-API queue (append-only); nothing pushed to the native queue.
+    assert!(app.native_queue.is_empty());
+    match rx.recv().unwrap() {
+      IoEvent::AddItemToQueue(uri) => assert_eq!(uri, "spotify:track:abc"),
+      _ => panic!("expected AddItemToQueue dispatch"),
+    }
+    assert_eq!(
+      app.status_message(),
+      Some("Play Next isn't available on a connected device; added to queue instead")
+    );
+  }
+
+  /// Inserting ahead of the rest of the queue touches only the *upcoming*
+  /// tracks (`native_queue`); the currently-playing slot is tracked
+  /// separately and must be left alone.
+  #[cfg(feature = "streaming")]
+  #[test]
+  fn add_track_to_native_queue_next_does_not_disturb_the_now_playing_slot() {
+    use crate::infra::queue::QueueNowPlaying;
+    let (tx, _rx) = channel();
+    let mut app = App::new(tx, UserConfig::new(), Some(SystemTime::now()));
+    app.queue_now = Some(QueueNowPlaying::Spotify {
+      track: queue_track(Some("spotify:track:now"), "Now Playing"),
+    });
+
+    app.add_track_to_native_queue_next(queue_track(Some("subsonic:track:1"), "Next Song"));
+
+    assert_eq!(
+      app.queue_now_track().and_then(|t| t.uri.as_deref()),
+      Some("spotify:track:now"),
+      "the currently-playing slot is untouched"
+    );
+    assert_eq!(app.native_queue.len(), 1);
+    assert_eq!(app.native_queue[0].name, "Next Song");
   }
 
   /// The Spirc self-advance guard compares bare ids: the queued track's own

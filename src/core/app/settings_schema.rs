@@ -903,6 +903,13 @@ impl App {
           value: SettingValue::Key(key_to_config_string(&self.user_config.keys.add_item_to_queue)),
         },
         SettingItem {
+          id: "keys.play_next".to_string(),
+          name: "Play Next".to_string(),
+          description: "Insert selected item at the head of the queue, ahead of the rest"
+            .to_string(),
+          value: SettingValue::Key(key_to_config_string(&self.user_config.keys.play_next)),
+        },
+        SettingItem {
           id: "keys.show_queue".to_string(),
           name: "Show Queue".to_string(),
           description: "Show playback queue".to_string(),

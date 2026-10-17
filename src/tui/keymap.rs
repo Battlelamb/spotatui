@@ -398,6 +398,11 @@ pub fn help_entries() -> Vec<HelpEntry> {
       Binding(|k| k.add_item_to_queue),
       "Hovered over track",
     ),
+    row(
+      "Play track next (ahead of the rest of the queue)",
+      Binding(|k| k.play_next),
+      "Hovered over track",
+    ),
     row("Show queue", Binding(|k| k.show_queue), "General"),
     row(
       "Remove selected track from queue",
@@ -581,6 +586,7 @@ pub fn default_binding(action: &Action) -> Exposure<TuiSurface> {
       Unbound("the queue key feeds the native queue through QueueTrack, not the Web API queue")
     }
     Action::QueueTrack(_) => binding(|k| k.add_item_to_queue),
+    Action::QueueTrackNext(_) => binding(|k| k.play_next),
     Action::PlayQueueItem { .. } => literal(ENTER, "Queue"),
     Action::RemoveFromQueue { .. } => binding(|k| k.remove_from_queue),
     Action::MoveQueueItem { .. } => literal("J / K", "Queue"),
@@ -1122,6 +1128,7 @@ mod tests {
       },
       Action::AddToQueue(text()),
       Action::QueueTrack(track()),
+      Action::QueueTrackNext(track()),
       Action::PlayQueueItem {
         uri: text(),
         position: 0,

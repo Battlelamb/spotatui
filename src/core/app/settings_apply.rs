@@ -717,6 +717,13 @@ impl App {
             }
           }
         }
+        "keys.play_next" => {
+          if let SettingValue::Key(v) = &setting.value {
+            if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {
+              self.user_config.keys.play_next = key;
+            }
+          }
+        }
         "keys.show_queue" => {
           if let SettingValue::Key(v) = &setting.value {
             if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {

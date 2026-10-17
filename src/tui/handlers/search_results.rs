@@ -274,6 +274,21 @@ fn handle_add_item_to_queue(app: &mut App) {
   }
 }
 
+fn handle_play_next(app: &mut App) {
+  if let SearchResultBlock::SongSearch = app.view.search_selected_block {
+    let track = app.view.search_selected_tracks_index.and_then(|index| {
+      app
+        .search_results()
+        .tracks
+        .as_ref()
+        .and_then(|tracks| tracks.items.get(index).cloned())
+    });
+    if let Some(track) = track {
+      app.apply(Action::QueueTrackNext(track));
+    }
+  }
+}
+
 /// The highlighted album's id; `.get()` guards a stale index.
 fn selected_search_album_id(app: &App) -> Option<String> {
   let index = app.view.search_selected_album_index?;
@@ -690,6 +705,7 @@ pub fn handler(key: Key, app: &mut App) {
     },
     Key::Char('r') => handle_recommended_tracks(app),
     _ if key == app.user_config.keys.add_item_to_queue => handle_add_item_to_queue(app),
+    _ if key == app.user_config.keys.play_next => handle_play_next(app),
     Key::Char('s') => handle_save_track_event(app),
     _ => {}
   }

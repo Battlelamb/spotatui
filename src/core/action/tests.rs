@@ -3115,6 +3115,73 @@ fn queue_track_rejects_a_radio_stream() {
 }
 
 #[test]
+fn queue_track_next_inserts_at_the_head_of_the_native_queue() {
+  let (mut app, rx) = app_with_channel();
+  app.apply(Action::QueueTrack(track("0000000000000000000001", "One")));
+
+  app.apply(Action::QueueTrackNext(track(
+    "0000000000000000000002",
+    "Jumps the line",
+  )));
+
+  assert_eq!(app.native_queue.len(), 2);
+  assert_eq!(app.native_queue[0].name, "Jumps the line");
+  assert_eq!(app.native_queue[1].name, "One");
+  assert!(rx.try_recv().is_err(), "nothing goes to the Web API queue");
+}
+
+#[test]
+fn queue_track_next_on_an_external_spotify_device_falls_back_to_the_web_api_with_an_explanation() {
+  let (mut app, rx) = app_with_channel();
+  // A Spotify context with no native streaming device reads as external.
+  app.current_playback_context = Some(playback_context(true, false));
+
+  app.apply(Action::QueueTrackNext(track(
+    "0000000000000000000001",
+    "One",
+  )));
+
+  assert!(app.native_queue.is_empty());
+  match rx.try_recv() {
+    Ok(IoEvent::AddItemToQueue(uri)) => {
+      assert_eq!(uri, "spotify:track:0000000000000000000001");
+    }
+    _other => panic!("expected AddItemToQueue (IoEvent is not Debug)"),
+  }
+  assert_eq!(
+    app.status_message(),
+    Some("Play Next isn't available on a connected device; added to queue instead")
+  );
+}
+
+#[test]
+fn queue_track_next_without_a_uri_reports_it() {
+  let (mut app, rx) = app_with_channel();
+  let mut uri_less = track("0000000000000000000001", "One");
+  uri_less.uri = None;
+
+  app.apply(Action::QueueTrackNext(uri_less));
+
+  assert!(app.native_queue.is_empty());
+  assert_eq!(app.status_message(), Some("Cannot queue: track has no URI"));
+  assert!(rx.try_recv().is_err(), "expected no IoEvent dispatched");
+}
+
+#[test]
+fn queue_track_next_rejects_a_radio_stream() {
+  let (mut app, rx) = app_with_channel();
+
+  app.apply(Action::QueueTrackNext(radio_station_row(
+    "Groove Salad",
+    "https://ice1.somafm.com/groovesalad-128-mp3",
+  )));
+
+  assert!(app.native_queue.is_empty());
+  assert_eq!(app.status_message(), Some("Radio stations can't be queued"));
+  assert!(rx.try_recv().is_err(), "expected no IoEvent dispatched");
+}
+
+#[test]
 fn opening_discover_while_its_fetch_runs_does_not_fetch_again() {
   let (mut app, rx) = app_with_channel();
 

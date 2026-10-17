@@ -482,6 +482,7 @@ pub struct KeyBindingsString {
   miniplayer_view: Option<String>,
   cover_art_view: Option<String>,
   add_item_to_queue: Option<String>,
+  play_next: Option<String>,
   show_queue: Option<String>,
   remove_from_queue: Option<String>,
   open_settings: Option<String>,
@@ -543,6 +544,9 @@ pub struct KeyBindings {
   pub miniplayer_view: Key,
   pub cover_art_view: Key,
   pub add_item_to_queue: Key,
+  /// Insert the hovered track at the head of the native queue so it plays
+  /// next, instead of at the tail like [`Self::add_item_to_queue`].
+  pub play_next: Key,
   pub show_queue: Key,
   pub remove_from_queue: Key,
   pub open_settings: Key,
@@ -1199,6 +1203,7 @@ impl UserConfig {
         miniplayer_view: Key::Char('T'),
         cover_art_view: Key::Char('G'),
         add_item_to_queue: Key::Char('z'),
+        play_next: Key::Char('Z'),
         show_queue: Key::Char('Q'),
         remove_from_queue: Key::Char('x'),
         // On macOS, use Ctrl+, for settings since Alt+, produces ≤ on most keyboard layouts
@@ -1441,6 +1446,7 @@ impl UserConfig {
     to_keys!(miniplayer_view);
     to_keys!(cover_art_view);
     to_keys!(add_item_to_queue);
+    to_keys!(play_next);
     to_keys!(show_queue);
     to_keys!(remove_from_queue);
     to_keys!(open_settings);
@@ -2166,6 +2172,7 @@ impl UserConfig {
       k.miniplayer_view,
       k.cover_art_view,
       k.add_item_to_queue,
+      k.play_next,
       k.show_queue,
       k.remove_from_queue,
       k.open_settings,
@@ -2521,6 +2528,7 @@ impl UserConfig {
       miniplayer_view: Some(key_to_config_string(self.keys.miniplayer_view)),
       cover_art_view: Some(key_to_config_string(self.keys.cover_art_view)),
       add_item_to_queue: Some(key_to_config_string(self.keys.add_item_to_queue)),
+      play_next: Some(key_to_config_string(self.keys.play_next)),
       show_queue: Some(key_to_config_string(self.keys.show_queue)),
       remove_from_queue: Some(key_to_config_string(self.keys.remove_from_queue)),
       open_settings: Some(key_to_config_string(self.keys.open_settings)),
