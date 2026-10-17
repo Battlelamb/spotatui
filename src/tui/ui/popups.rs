@@ -562,7 +562,7 @@ pub fn draw_queue(f: &mut Frame<'_>, app: &App) {
     let row_style = Style::default()
       .fg(app.user_config.theme.inactive.into())
       .add_modifier(Modifier::DIM);
-    items.push(ListItem::new(Span::styled("Up next from context:", header_style)).style(style));
+    items.push(ListItem::new(Span::styled("Later (from context):", header_style)).style(style));
     for line in preview {
       items.push(ListItem::new(Span::styled(line, row_style)).style(style));
     }
@@ -576,18 +576,46 @@ pub fn draw_queue(f: &mut Frame<'_>, app: &App) {
     Some(app.view.queue_selected_index.min(len.saturating_sub(1)))
   };
   state.select(selected);
+
+  // "Next N of M" reports where the cursor sits among the selectable native-queue
+  // rows (row 0, "Now playing", is not part of that count); it is the only cheap
+  // read of scroll position available here, since `List`'s own viewport offset
+  // isn't known until after `render_stateful_widget` runs below.
+  let next_position = if app.native_queue.is_empty() {
+    "empty".to_string()
+  } else if app.view.queue_selected_index == 0 {
+    format!("{} queued", app.native_queue.len())
+  } else {
+    format!(
+      "{} of {}",
+      app.view.queue_selected_index,
+      app.native_queue.len()
+    )
+  };
+
+  // The full hint cluster (move/play/back key reminders) doesn't fit a narrow
+  // terminal alongside the position indicator; on a 60-column frame it would
+  // truncate the indicator itself. A 60-column screen is one of the sizes
+  // this redesign targets, so drop the least essential hints first rather
+  // than letting the title clip mid-word.
+  let title = if area.width < 70 {
+    format!(
+      "Queue ({next_position}) · {} remove",
+      app.user_config.keys.remove_from_queue
+    )
+  } else {
+    format!(
+      "Queue · Next ({next_position}) · {} remove · J/K move · Enter play · Esc back",
+      app.user_config.keys.remove_from_queue
+    )
+  };
+
   let list = List::new(items)
     .block(
       Block::default()
         .borders(Borders::ALL)
         .style(style)
-        .title(Span::styled(
-          format!(
-            "Queue  ({} remove · J/K move · Enter play · Esc back)",
-            app.user_config.keys.remove_from_queue
-          ),
-          style,
-        ))
+        .title(Span::styled(title, style))
         .border_style(style),
     )
     .style(style)
@@ -899,6 +927,81 @@ mod queue_tests {
     assert!(
       !content.contains("press z"),
       "empty queue hint must not still show the default key: {content}"
+    );
+  }
+
+  fn queued_track(name: &str) -> crate::core::plugin_api::TrackInfo {
+    crate::core::plugin_api::TrackInfo {
+      uri: Some("spotify:track:x".to_string()),
+      name: name.to_string(),
+      artists: vec!["Artist".to_string()],
+      album: "Album".to_string(),
+      duration_ms: 1000,
+      id: None,
+      album_id: None,
+      artist_refs: vec![],
+      is_playable: true,
+      is_local: false,
+      track_number: 0,
+      explicit: false,
+      image_url: None,
+      release_date: None,
+    }
+  }
+
+  fn rendered_at(app: &App, w: u16, h: u16) -> String {
+    let mut terminal = Terminal::new(TestBackend::new(w, h)).unwrap();
+    terminal.draw(|f| draw_queue(f, &app)).unwrap();
+    let buffer = terminal.backend().buffer();
+    (0..h)
+      .flat_map(|y| (0..w).map(move |x| (x, y)))
+      .filter_map(|(x, y)| buffer.cell((x, y)).map(|c| c.symbol().to_string()))
+      .collect()
+  }
+
+  /// The title reports where the cursor sits among the queued (native-queue)
+  /// rows — the closest thing to a scroll-position indicator this screen can
+  /// show cheaply, since the `now playing` row above them isn't a queue
+  /// position.
+  #[test]
+  fn title_reports_cursor_position_among_queued_tracks() {
+    let mut app = App::default_connected();
+    for name in ["A", "B", "C"] {
+      app.add_track_to_native_queue(queued_track(name));
+    }
+    app.view.queue_selected_index = 2; // row 2 => native_queue[1] == "B"
+
+    let content = rendered_at(&app, 100, 20);
+    assert!(
+      content.contains("Next (2 of 3)"),
+      "title should report the cursor's position among the 3 queued tracks: {content}"
+    );
+  }
+
+  /// On the now-playing row (index 0), there's no "position" to report, so
+  /// the title names how many tracks are queued instead.
+  #[test]
+  fn title_on_the_now_playing_row_reports_how_many_are_queued() {
+    let mut app = App::default_connected();
+    for name in ["A", "B"] {
+      app.add_track_to_native_queue(queued_track(name));
+    }
+    app.view.queue_selected_index = 0;
+
+    let content = rendered_at(&app, 100, 20);
+    assert!(
+      content.contains("Next (2 queued)"),
+      "title should name the queued count on the now-playing row: {content}"
+    );
+  }
+
+  #[test]
+  fn title_reports_empty_queue() {
+    let app = App::default_connected();
+    let content = rendered_at(&app, 100, 20);
+    assert!(
+      content.contains("Next (empty)"),
+      "an empty native queue should say so in the title: {content}"
     );
   }
 }

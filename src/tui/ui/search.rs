@@ -168,39 +168,29 @@ fn draw_radio_station_results(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) 
   );
 }
 
-pub fn draw_search_results(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
-  if app.active_source == crate::core::source::Source::Radio {
-    draw_radio_station_results(f, app, layout_chunk);
-    return;
-  }
+/// A group panel's title with its result count, e.g. `"Songs (42)"`. The
+/// count is the server-reported total, not just the current page's length,
+/// so it stays meaningful once the user scrolls past the first page.
+fn titled(name: &str, total: u32) -> String {
+  format!("{name} ({total})")
+}
 
-  let [song_artist_area, albums_playlist_area, podcasts_area] =
-    layout_chunk.layout(&Layout::vertical([
-      Constraint::Percentage(35),
-      Constraint::Percentage(35),
-      Constraint::Percentage(25),
-    ]));
-
-  {
-    let [songs_area, artists_area] = song_artist_area.layout(&Layout::horizontal([
-      Constraint::Percentage(50),
-      Constraint::Percentage(50),
-    ]));
-
-    let currently_playing_id = app
-      .current_playback_context
-      .clone()
-      .and_then(|context| {
-        context.item.and_then(|item| match item {
-          PlayableItem::Track(track) => track.id.map(|id| id.id().to_string()),
-          PlayableItem::Episode(episode) => Some(episode.id.id().to_string()),
-          _ => None,
-        })
+fn search_songs(app: &App) -> (Vec<String>, u32) {
+  let currently_playing_id = app
+    .current_playback_context
+    .clone()
+    .and_then(|context| {
+      context.item.and_then(|item| match item {
+        PlayableItem::Track(track) => track.id.map(|id| id.id().to_string()),
+        PlayableItem::Episode(episode) => Some(episode.id.id().to_string()),
+        _ => None,
       })
-      .unwrap_or_default();
+    })
+    .unwrap_or_default();
 
-    let songs = match &app.search_results().tracks {
-      Some(tracks) => tracks
+  match &app.search_results().tracks {
+    Some(tracks) => (
+      tracks
         .items
         .iter()
         .map(|item| {
@@ -218,22 +208,16 @@ pub fn draw_search_results(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
           song_name
         })
         .collect(),
-      None => vec![],
-    };
+      tracks.total,
+    ),
+    None => (vec![], 0),
+  }
+}
 
-    draw_selectable_list(
-      f,
-      app,
-      songs_area,
-      "Songs",
-      &songs,
-      get_search_results_highlight_state(app, SearchResultBlock::SongSearch),
-      app.view.search_selected_tracks_index,
-      &app.view.search_tracks_scroll_offset,
-    );
-
-    let artists = match &app.search_results().artists {
-      Some(artists) => artists
+fn search_artists(app: &App) -> (Vec<String>, u32) {
+  match &app.search_results().artists {
+    Some(artists) => (
+      artists
         .items
         .iter()
         .map(|item| {
@@ -247,29 +231,16 @@ pub fn draw_search_results(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
           artist
         })
         .collect(),
-      None => vec![],
-    };
-
-    draw_selectable_list(
-      f,
-      app,
-      artists_area,
-      "Artists",
-      &artists,
-      get_search_results_highlight_state(app, SearchResultBlock::ArtistSearch),
-      app.view.search_selected_artists_index,
-      &app.view.search_artists_scroll_offset,
-    );
+      artists.total,
+    ),
+    None => (vec![], 0),
   }
+}
 
-  {
-    let [albums_area, playlist_area] = albums_playlist_area.layout(&Layout::horizontal([
-      Constraint::Percentage(50),
-      Constraint::Percentage(50),
-    ]));
-
-    let albums = match &app.search_results().albums {
-      Some(albums) => albums
+fn search_albums(app: &App) -> (Vec<String>, u32) {
+  match &app.search_results().albums {
+    Some(albums) => (
+      albums
         .items
         .iter()
         .map(|item| {
@@ -288,87 +259,242 @@ pub fn draw_search_results(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
           album_artist
         })
         .collect(),
-      None => vec![],
-    };
+      albums.total,
+    ),
+    None => (vec![], 0),
+  }
+}
 
+fn search_playlists(app: &App) -> (Vec<String>, u32) {
+  match &app.search_results().playlists {
+    Some(playlists) => (
+      playlists
+        .items
+        .iter()
+        .map(|item| item.name.clone())
+        .collect(),
+      playlists.total,
+    ),
+    None => (vec![], 0),
+  }
+}
+
+fn search_podcasts(app: &App) -> (Vec<String>, u32) {
+  match &app.search_results().shows {
+    Some(podcasts) => (
+      podcasts
+        .items
+        .iter()
+        .map(|item| {
+          let mut show_name = String::new();
+          if let Some(ref id) = item.id {
+            if app.saved_show_ids_set().contains(id.as_str()) {
+              show_name.push_str(&app.user_config.padded_liked_icon());
+            }
+          }
+          show_name.push_str(&item.name);
+          show_name
+        })
+        .collect(),
+      podcasts.total,
+    ),
+    None => (vec![], 0),
+  }
+}
+
+fn draw_playlists_panel(
+  f: &mut Frame<'_>,
+  app: &App,
+  area: Rect,
+  playlists: &[String],
+  total: u32,
+) {
+  if playlists.is_empty() {
+    let warning_text = "Cannot display Spotify created playlists. Try a more specific search to find user-created playlists.";
+    let warning_paragraph = Paragraph::new(warning_text)
+      .wrap(Wrap { trim: true })
+      .style(Style::default().fg(app.user_config.theme.hint.into()))
+      .block(
+        Block::default()
+          .title(Span::styled(
+            "Playlists",
+            get_color(
+              get_search_results_highlight_state(app, SearchResultBlock::PlaylistSearch),
+              app.user_config.theme,
+            ),
+          ))
+          .borders(Borders::ALL)
+          .border_style(get_color(
+            get_search_results_highlight_state(app, SearchResultBlock::PlaylistSearch),
+            app.user_config.theme,
+          )),
+      );
+    f.render_widget(warning_paragraph, area);
+  } else {
+    draw_selectable_list(
+      f,
+      app,
+      area,
+      &titled("Playlists", total),
+      playlists,
+      get_search_results_highlight_state(app, SearchResultBlock::PlaylistSearch),
+      app.view.search_selected_playlists_index,
+      &app.view.search_playlists_scroll_offset,
+    );
+  }
+}
+
+/// With a block drilled into (`search_selected_block != Empty`), the search
+/// screen hides the other four groups and expands the selected one to the
+/// full content area — a type filter that falls out of the existing
+/// selected/hovered cursors instead of new persisted state.
+fn draw_focused_panel(f: &mut Frame<'_>, app: &App, area: Rect, block: &SearchResultBlock) {
+  let hint = " — Esc: show all groups";
+  match block {
+    SearchResultBlock::SongSearch => {
+      let highlight_state = get_search_results_highlight_state(app, SearchResultBlock::SongSearch);
+      let (songs, total) = search_songs(app);
+      draw_selectable_list(
+        f,
+        app,
+        area,
+        &format!("{}{hint}", titled("Songs", total)),
+        &songs,
+        highlight_state,
+        app.view.search_selected_tracks_index,
+        &app.view.search_tracks_scroll_offset,
+      );
+    }
+    SearchResultBlock::ArtistSearch => {
+      let highlight_state =
+        get_search_results_highlight_state(app, SearchResultBlock::ArtistSearch);
+      let (artists, total) = search_artists(app);
+      draw_selectable_list(
+        f,
+        app,
+        area,
+        &format!("{}{hint}", titled("Artists", total)),
+        &artists,
+        highlight_state,
+        app.view.search_selected_artists_index,
+        &app.view.search_artists_scroll_offset,
+      );
+    }
+    SearchResultBlock::AlbumSearch => {
+      let highlight_state = get_search_results_highlight_state(app, SearchResultBlock::AlbumSearch);
+      let (albums, total) = search_albums(app);
+      draw_selectable_list(
+        f,
+        app,
+        area,
+        &format!("{}{hint}", titled("Albums", total)),
+        &albums,
+        highlight_state,
+        app.view.search_selected_album_index,
+        &app.view.search_albums_scroll_offset,
+      );
+    }
+    SearchResultBlock::PlaylistSearch => {
+      let (playlists, total) = search_playlists(app);
+      draw_playlists_panel(f, app, area, &playlists, total);
+    }
+    SearchResultBlock::ShowSearch => {
+      let highlight_state = get_search_results_highlight_state(app, SearchResultBlock::ShowSearch);
+      let (podcasts, total) = search_podcasts(app);
+      draw_selectable_list(
+        f,
+        app,
+        area,
+        &format!("{}{hint}", titled("Podcasts", total)),
+        &podcasts,
+        highlight_state,
+        app.view.search_selected_shows_index,
+        &app.view.search_shows_scroll_offset,
+      );
+    }
+    SearchResultBlock::Empty => {}
+  }
+}
+
+pub fn draw_search_results(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
+  if app.active_source == crate::core::source::Source::Radio {
+    draw_radio_station_results(f, app, layout_chunk);
+    return;
+  }
+
+  if app.view.search_selected_block != SearchResultBlock::Empty {
+    draw_focused_panel(f, app, layout_chunk, &app.view.search_selected_block);
+    return;
+  }
+
+  let [song_artist_area, albums_playlist_area, podcasts_area] =
+    layout_chunk.layout(&Layout::vertical([
+      Constraint::Percentage(35),
+      Constraint::Percentage(35),
+      Constraint::Percentage(25),
+    ]));
+
+  {
+    let [songs_area, artists_area] = song_artist_area.layout(&Layout::horizontal([
+      Constraint::Percentage(50),
+      Constraint::Percentage(50),
+    ]));
+
+    let (songs, songs_total) = search_songs(app);
+    draw_selectable_list(
+      f,
+      app,
+      songs_area,
+      &titled("Songs", songs_total),
+      &songs,
+      get_search_results_highlight_state(app, SearchResultBlock::SongSearch),
+      app.view.search_selected_tracks_index,
+      &app.view.search_tracks_scroll_offset,
+    );
+
+    let (artists, artists_total) = search_artists(app);
+    draw_selectable_list(
+      f,
+      app,
+      artists_area,
+      &titled("Artists", artists_total),
+      &artists,
+      get_search_results_highlight_state(app, SearchResultBlock::ArtistSearch),
+      app.view.search_selected_artists_index,
+      &app.view.search_artists_scroll_offset,
+    );
+  }
+
+  {
+    let [albums_area, playlist_area] = albums_playlist_area.layout(&Layout::horizontal([
+      Constraint::Percentage(50),
+      Constraint::Percentage(50),
+    ]));
+
+    let (albums, albums_total) = search_albums(app);
     draw_selectable_list(
       f,
       app,
       albums_area,
-      "Albums",
+      &titled("Albums", albums_total),
       &albums,
       get_search_results_highlight_state(app, SearchResultBlock::AlbumSearch),
       app.view.search_selected_album_index,
       &app.view.search_albums_scroll_offset,
     );
 
-    let playlists = match &app.search_results().playlists {
-      Some(playlists) => playlists
-        .items
-        .iter()
-        .map(|item| item.name.to_owned())
-        .collect::<Vec<String>>(),
-      None => vec![],
-    };
-
-    if playlists.is_empty() {
-      let warning_text = "Cannot display Spotify created playlists. Try a more specific search to find user-created playlists.";
-      let warning_paragraph = Paragraph::new(warning_text)
-        .wrap(Wrap { trim: true })
-        .style(Style::default().fg(app.user_config.theme.hint.into()))
-        .block(
-          Block::default()
-            .title(Span::styled(
-              "Playlists",
-              get_color(
-                get_search_results_highlight_state(app, SearchResultBlock::PlaylistSearch),
-                app.user_config.theme,
-              ),
-            ))
-            .borders(Borders::ALL)
-            .border_style(get_color(
-              get_search_results_highlight_state(app, SearchResultBlock::PlaylistSearch),
-              app.user_config.theme,
-            )),
-        );
-      f.render_widget(warning_paragraph, playlist_area);
-    } else {
-      draw_selectable_list(
-        f,
-        app,
-        playlist_area,
-        "Playlists",
-        &playlists,
-        get_search_results_highlight_state(app, SearchResultBlock::PlaylistSearch),
-        app.view.search_selected_playlists_index,
-        &app.view.search_playlists_scroll_offset,
-      );
-    }
+    let (playlists, playlists_total) = search_playlists(app);
+    draw_playlists_panel(f, app, playlist_area, &playlists, playlists_total);
   }
 
   {
+    let (podcasts, podcasts_total) = search_podcasts(app);
     draw_selectable_list(
       f,
       app,
       podcasts_area,
-      "Podcasts",
-      &match &app.search_results().shows {
-        Some(podcasts) => podcasts
-          .items
-          .iter()
-          .map(|item| {
-            let mut show_name = String::new();
-            if let Some(ref id) = item.id {
-              if app.saved_show_ids_set().contains(id.as_str()) {
-                show_name.push_str(&app.user_config.padded_liked_icon());
-              }
-            }
-            show_name.push_str(&item.name);
-            show_name
-          })
-          .collect(),
-        None => vec![],
-      },
+      &titled("Podcasts", podcasts_total),
+      &podcasts,
       get_search_results_highlight_state(app, SearchResultBlock::ShowSearch),
       app.view.search_selected_shows_index,
       &app.view.search_shows_scroll_offset,
@@ -468,6 +594,99 @@ mod tests {
       assert!(
         content.contains(spotify_panel),
         "{spotify_panel} panel should render under Spotify: {content}"
+      );
+    }
+  }
+
+  fn song(id: &str, name: &str) -> TrackInfo {
+    TrackInfo {
+      uri: Some(format!("spotify:track:{id}")),
+      name: name.to_string(),
+      artists: vec!["Someone".to_string()],
+      album: "Album".to_string(),
+      duration_ms: 1000,
+      id: Some(id.to_string()),
+      album_id: None,
+      artist_refs: vec![],
+      is_playable: true,
+      is_local: false,
+      track_number: 1,
+      explicit: false,
+      image_url: None,
+      release_date: None,
+    }
+  }
+
+  fn app_with_two_songs() -> App {
+    let mut app = App::default();
+    app.set_search_results(crate::core::app::SearchResult {
+      query: Some("test".to_string()),
+      tracks: Some(Paged {
+        items: vec![song("1", "Song A"), song("2", "Song B")],
+        total: 42,
+        ..Default::default()
+      }),
+      ..Default::default()
+    });
+    app
+  }
+
+  /// Each group's panel title names the server-reported total, not just the
+  /// current page length, so a long result set still reads correctly once
+  /// scrolled past the first page.
+  #[test]
+  fn panel_titles_show_the_result_count() {
+    let app = app_with_two_songs();
+    let content = rendered(&app, Rect::new(0, 0, 90, 30));
+    assert!(
+      content.contains("Songs (42)"),
+      "Songs title should show the search total, not the page length: {content}"
+    );
+    assert!(
+      content.contains("Artists (0)"),
+      "an empty group should show a (0) count: {content}"
+    );
+  }
+
+  /// Drilling into a group (`search_selected_block` set, as Enter on a
+  /// hovered block already does) hides the other four groups and expands the
+  /// selected one — the type filter asked for in SPO-21, built on the
+  /// existing selected/hovered cursors instead of new persisted state.
+  #[test]
+  fn selecting_a_block_hides_the_other_groups_and_shows_a_back_hint() {
+    let mut app = app_with_two_songs();
+    app.view.search_selected_block = SearchResultBlock::SongSearch;
+    app.view.search_selected_tracks_index = Some(0);
+
+    let content = rendered(&app, Rect::new(0, 0, 90, 30));
+
+    assert!(
+      content.contains("Songs (42)"),
+      "the focused group keeps its title and count: {content}"
+    );
+    assert!(
+      content.contains("Esc"),
+      "a hint for returning to the grid should be visible: {content}"
+    );
+    for hidden_panel in ["Artists (0)", "Albums (0)", "Podcasts (0)"] {
+      assert!(
+        !content.contains(hidden_panel),
+        "{hidden_panel} must not render while a group is focused: {content}"
+      );
+    }
+  }
+
+  /// With no block selected, the grid (all five groups with counts) renders
+  /// as before — focus mode only replaces it once a group is drilled into.
+  #[test]
+  fn with_nothing_selected_the_grid_still_shows_every_group() {
+    let app = app_with_two_songs();
+    assert_eq!(app.view.search_selected_block, SearchResultBlock::Empty);
+    let content = rendered(&app, Rect::new(0, 0, 90, 30));
+    for panel in ["Songs (42)", "Artists (0)", "Albums (0)", "Podcasts (0)"] {
+      assert!(
+        content.contains(panel),
+        "{panel} should still render in the grid: {content}"
       );
     }
   }

@@ -130,6 +130,42 @@ fn handle_up_press_on_selected_block(app: &mut App) {
   }
 }
 
+/// `Tab`/`Shift+Tab`: a direct jump to the next/previous result group in a
+/// fixed sequential order, instead of walking the Left/Right adjacency pairs.
+/// Leaves `search_selected_block` so the jump always lands on the five-panel
+/// grid, never mid-focus in a block the cursor didn't ask for.
+/// Fixed sequential position of each group, for the ordinal arithmetic
+/// below. `SearchResultBlock` has no `Copy`/`Clone` (it is a core type, out
+/// of scope for a UI-only change), so the order is a pair of match functions
+/// instead of an indexable array of variants.
+fn block_ordinal(block: &SearchResultBlock) -> usize {
+  match block {
+    SearchResultBlock::SongSearch => 0,
+    SearchResultBlock::ArtistSearch => 1,
+    SearchResultBlock::AlbumSearch => 2,
+    SearchResultBlock::PlaylistSearch => 3,
+    SearchResultBlock::ShowSearch => 4,
+    SearchResultBlock::Empty => 0,
+  }
+}
+
+fn block_from_ordinal(ordinal: usize) -> SearchResultBlock {
+  match ordinal % 5 {
+    0 => SearchResultBlock::SongSearch,
+    1 => SearchResultBlock::ArtistSearch,
+    2 => SearchResultBlock::AlbumSearch,
+    3 => SearchResultBlock::PlaylistSearch,
+    _ => SearchResultBlock::ShowSearch,
+  }
+}
+
+fn cycle_hovered_block(app: &mut App, forward: bool) {
+  app.view.search_selected_block = SearchResultBlock::Empty;
+  let current = block_ordinal(&app.view.search_hovered_block);
+  app.view.search_hovered_block =
+    block_from_ordinal(if forward { current + 1 } else { current + 4 });
+}
+
 fn handle_up_press_on_hovered_block(app: &mut App) {
   match app.view.search_hovered_block {
     SearchResultBlock::AlbumSearch => {
@@ -523,6 +559,7 @@ pub fn handler(key: Key, app: &mut App) {
     Key::Esc => {
       app.view.search_selected_block = SearchResultBlock::Empty;
     }
+    Key::Tab => cycle_hovered_block(app, true),
     k if common_key_events::down_event(k, &app.user_config.keys) => {
       if app.view.search_selected_block != SearchResultBlock::Empty {
         handle_down_press_on_selected_block(app);
@@ -961,6 +998,35 @@ mod tests {
       SearchResultBlock::SongSearch
     );
     assert!(rx.try_recv().is_err(), "no results means nothing starts");
+  }
+
+  /// `Tab` walks the five groups in a fixed order and always lands back on
+  /// the grid (clearing a drilled-in `search_selected_block`), so it is a
+  /// direct jump rather than the Left/Right adjacency pairs.
+  #[test]
+  fn tab_jumps_through_every_group_in_order_and_wraps() {
+    let (tx, _rx) = channel();
+    let mut app = App::new(tx, UserConfig::new(), Some(SystemTime::now()));
+    app.push_navigation_stack(RouteId::Search, ActiveBlock::SearchResultBlock);
+    app.view.search_hovered_block = SearchResultBlock::SongSearch;
+    app.view.search_selected_block = SearchResultBlock::SongSearch;
+
+    let expected = [
+      SearchResultBlock::ArtistSearch,
+      SearchResultBlock::AlbumSearch,
+      SearchResultBlock::PlaylistSearch,
+      SearchResultBlock::ShowSearch,
+      SearchResultBlock::SongSearch,
+    ];
+    for want in expected {
+      handler(Key::Tab, &mut app);
+      assert_eq!(app.view.search_hovered_block, want);
+      assert_eq!(
+        app.view.search_selected_block,
+        SearchResultBlock::Empty,
+        "Tab must land on the grid, not stay focused on a group"
+      );
+    }
   }
 
   #[test]

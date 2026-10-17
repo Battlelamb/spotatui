@@ -2,6 +2,7 @@ use crate::core::app::{
   ActiveBlock, AlbumTableContext, App, EpisodeTableContext, RecommendationsContext,
 };
 use crate::core::plugin_api::{EpisodeInfo, SavedAlbumInfo, ShowInfo, TrackInfo};
+use crate::core::sort::SortContext;
 use crate::infra::history::count_label;
 use ratatui::{
   layout::{Constraint, Rect},
@@ -67,6 +68,26 @@ struct AlbumUi {
   items: Vec<TableItem>,
   title: String,
   offset: usize,
+}
+
+/// `" · Sort: Name ↓"`, or empty once the context's sort is at its default
+/// (API order), so an unsorted table's title stays as it was. The sort menu
+/// itself (`draw_sort_menu`) already shows this per-field, but it closes once
+/// a field is picked; this is the only place the active sort stays visible
+/// afterward.
+fn sort_indicator_suffix(app: &App, context: SortContext) -> String {
+  let sort = app.sort_state(context);
+  if sort.field == crate::core::sort::SortField::Default {
+    return String::new();
+  }
+  format!(
+    " · Sort: {} {}",
+    sort.field.display_name(),
+    sort.order.indicator_icon(
+      &app.user_config.behavior.sort_ascending_icon,
+      &app.user_config.behavior.sort_descending_icon,
+    )
+  )
 }
 
 fn table_visible_rows(app: &App, layout_chunk: Rect) -> usize {
@@ -334,11 +355,17 @@ pub fn draw_artist_table(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
     })
     .collect::<Vec<TableItem>>();
 
+  let title = format!(
+    "Artists ({}){}",
+    app.artists.len(),
+    sort_indicator_suffix(app, SortContext::SavedArtists)
+  );
+
   draw_table(
     f,
     app,
     layout_chunk,
-    ("Artists", &header),
+    (&title, &header),
     &items,
     app.view.artists_list_index,
     offset,
@@ -369,11 +396,13 @@ pub fn draw_podcast_table(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
       .map(|show| podcast_table_item(show, &columns))
       .collect::<Vec<TableItem>>();
 
+    let title = format!("Podcasts ({})", saved_shows.total);
+
     draw_table(
       f,
       app,
       layout_chunk,
-      ("Podcasts", &header),
+      (&title, &header),
       &items,
       app.view.shows_list_index,
       offset,
@@ -581,11 +610,17 @@ pub fn draw_album_list(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
       .map(|saved_album| album_table_item(saved_album, &columns, app))
       .collect::<Vec<TableItem>>();
 
+    let title = format!(
+      "Saved Albums ({}){}",
+      saved_albums.total,
+      sort_indicator_suffix(app, SortContext::SavedAlbums)
+    );
+
     draw_table(
       f,
       app,
       layout_chunk,
-      ("Saved Albums", &header),
+      (&title, &header),
       &items,
       selected_song_index,
       offset,
@@ -649,6 +684,8 @@ pub fn draw_show_episodes(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
       .map(|episode| episode_table_item(episode, &columns, app))
       .collect::<Vec<TableItem>>();
 
+    let title = format!("{title} ({})", episodes.total);
+
     draw_table(
       f,
       app,
@@ -698,11 +735,23 @@ pub fn draw_recently_played_table(f: &mut Frame<'_>, app: &App, layout_chunk: Re
       .map(|item| track_table_item(item, &columns))
       .collect::<Vec<TableItem>>();
 
+    // `CursorPaged::total` is `None` once the source stops reporting a total
+    // (matches rspotify); fall back to the loaded count with a "+" so the
+    // title never claims a precise number it doesn't have.
+    let count = recently_played
+      .total
+      .map(|t| t.to_string())
+      .unwrap_or_else(|| format!("{}+", recently_played.items.len()));
+    let title = format!(
+      "Recently Played Tracks ({count}){}",
+      sort_indicator_suffix(app, SortContext::RecentlyPlayed)
+    );
+
     draw_table(
       f,
       app,
       layout_chunk,
-      ("Recently Played Tracks", &header),
+      (&title, &header),
       &items,
       selected_song_index,
       offset,
@@ -852,6 +901,7 @@ pub fn table_scroll_offset(selected_index: usize, visible_rows: usize) -> usize 
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::core::pagination::Paged;
   use crate::core::plugin_api::PlaylistInfo;
   use ratatui::{backend::TestBackend, Terminal};
 
@@ -1161,5 +1211,87 @@ mod tests {
   #[test]
   fn show_episodes_draws_an_empty_titled_table_before_data_loads() {
     assert_empty_titled_table(draw_show_episodes, "Episodes");
+  }
+
+  /// The Artists title names the followed-artist count; once a non-default
+  /// sort is applied, it also names the active field and direction — the
+  /// only place that stays visible after the sort menu (which shows the same
+  /// indicator per-field) closes.
+  #[test]
+  fn artist_table_title_shows_count_and_sort_indicator() {
+    use crate::core::action::Action;
+    use crate::core::plugin_api::ArtistInfo;
+    use crate::core::sort::{SortContext, SortField};
+
+    let mut app = App::default();
+    app.artists = vec![
+      ArtistInfo {
+        id: Some("a1".into()),
+        uri: None,
+        name: "Zeta".into(),
+        image_url: None,
+      },
+      ArtistInfo {
+        id: Some("a2".into()),
+        uri: None,
+        name: "Amy".into(),
+        image_url: None,
+      },
+    ];
+
+    let content = rendered_with(&app, Rect::new(0, 0, 60, 8), draw_artist_table);
+    assert!(
+      content.contains("Artists (2)"),
+      "title should show the followed-artist count: {content}"
+    );
+    assert!(
+      !content.contains("Sort:"),
+      "the default (API order) sort should show no indicator: {content}"
+    );
+
+    app.apply(Action::Sort {
+      context: SortContext::SavedArtists,
+      field: SortField::Name,
+    });
+    let content = rendered_with(&app, Rect::new(0, 0, 60, 8), draw_artist_table);
+    assert!(
+      content.contains("Artists (2) · Sort: Name"),
+      "title should name the active sort field once one is applied: {content}"
+    );
+    // The sort itself (not just the title) took effect.
+    assert!(
+      content.find("Amy").unwrap() < content.find("Zeta").unwrap(),
+      "artists should actually be sorted by name: {content}"
+    );
+  }
+
+  /// The Saved Albums title names the server-reported total, not the number
+  /// of rows loaded into the current page.
+  #[test]
+  fn saved_albums_title_shows_the_total_count() {
+    use crate::core::plugin_api::{AlbumInfo, SavedAlbumInfo};
+
+    let mut app = App::default();
+    app.library_mut().saved_albums.upsert_page_by_offset(Paged {
+      items: vec![SavedAlbumInfo {
+        album: AlbumInfo {
+          id: Some("al1".into()),
+          name: "Album One".into(),
+          ..Default::default()
+        },
+        added_at: String::new(),
+      }],
+      offset: 0,
+      limit: 1,
+      total: 57,
+      next: None,
+      previous: None,
+    });
+
+    let content = rendered_with(&app, Rect::new(0, 0, 60, 8), draw_album_list);
+    assert!(
+      content.contains("Saved Albums (57)"),
+      "title should show the server-reported total, not the 1 loaded row: {content}"
+    );
   }
 }

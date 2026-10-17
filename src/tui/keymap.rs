@@ -373,6 +373,12 @@ pub fn help_entries() -> Vec<HelpEntry> {
     )
     .needs(PLAYLIST_SYNC),
     row("Remove favorite radio station", Literal("D"), "Radio").needs(RADIO),
+    row(
+      "Jump to next result group (Songs/Artists/Albums/Playlists/Podcasts)",
+      Literal("<Tab>"),
+      "Search result",
+    )
+    .needs(SEARCH),
     row("Follow an artist/playlist", Literal("w"), "Search result").needs(SPOTIFY),
     row(
       "Save (like) album to library",

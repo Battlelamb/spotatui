@@ -208,6 +208,29 @@ pub fn draw_playlist_block(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
 
   let display_items = app.get_playlist_display_items();
 
+  // The row for the playlist currently open in the track table (set on Enter
+  // in `open_spotify_row`) gets a "now browsing" marker — the same idea as the
+  // "▶" the track table already puts on the currently-playing row, one level
+  // up. `active_playlist_index` indexes `all_playlists()`, matching the
+  // `Playlist { index, .. }` arm below, not the displayed row position.
+  //
+  // A marker tied to actual playback (matching `current_playback_context`'s
+  // context uri) would be more literal, but every reader of that field
+  // outside `core/app/playback_routing.rs` and `infra/media_metadata.rs` is a
+  // candidate for naming the wrong track once a decoded source or the native
+  // queue owns the sink (see `gates::count_playback_context_reads`), and the
+  // only ownership-aware resolver (`playback_context_name`) is private to
+  // `core/app/` and gated behind the `gui` feature where it is exposed at
+  // all. Surfacing it to every TUI build needs a new core-side accessor -
+  // out of scope for a UI-only change; left as a follow-up needing core.
+  let marker = |index: usize| -> &'static str {
+    if app.view.active_playlist_index == Some(index) {
+      "▶ "
+    } else {
+      ""
+    }
+  };
+
   let playlist_items: Vec<String> = if app.playlist_folder_items().is_empty() {
     // Fallback only when folder-aware items are not initialized yet. Keep the
     // pin at row 0 so this branch stays consistent with the display-item count
@@ -232,11 +255,15 @@ pub fn draw_playlist_block(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
             format!("\u{1F4C1} {}", folder.name)
           }
         }
-        crate::core::app::PlaylistFolderItem::Playlist { index, .. } => app
-          .all_playlists()
-          .get(*index)
-          .map(|p| p.name.clone())
-          .unwrap_or_else(|| "Unknown".to_string()),
+        crate::core::app::PlaylistFolderItem::Playlist { index, .. } => format!(
+          "{}{}",
+          marker(*index),
+          app
+            .all_playlists()
+            .get(*index)
+            .map(|p| p.name.clone())
+            .unwrap_or_else(|| "Unknown".to_string())
+        ),
         crate::core::app::PlaylistFolderItem::CommunityPin => community_pin_label(),
       })
       .collect()
@@ -244,13 +271,13 @@ pub fn draw_playlist_block(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
 
   // "+ Add Playlist" is the leading row (row 0), above the display items.
   let mut display_list = vec!["+ Add Playlist".to_string()];
-  display_list.extend(playlist_items);
+  display_list.extend(playlist_items.iter().cloned());
 
   draw_selectable_list(
     f,
     app,
     layout_chunk,
-    "Playlists",
+    &format!("Playlists ({})", playlist_items.len()),
     &display_list,
     highlight_state,
     app.view.selected_playlist_index,
@@ -450,6 +477,96 @@ mod tests {
     assert!(
       !content.contains("spotatui community"),
       "pin must be suppressed when already following: {content}"
+    );
+  }
+
+  /// The Playlists panel title names how many rows are listed.
+  #[test]
+  fn playlists_title_shows_the_row_count() {
+    use crate::core::app::PlaylistFolderItem;
+    use crate::core::test_helpers::playlist_info;
+    let mut app = App::default();
+    // Isolate the count from the community-pin row (on by default), which
+    // adds its own listed row independent of the playlists under test.
+    app.user_config.behavior.pin_community_playlist = false;
+    *app.all_playlists_mut() = vec![
+      playlist_info("p1", "My Mix", "me", false),
+      playlist_info("p2", "Chill", "me", false),
+    ];
+    *app.playlist_folder_items_mut() = vec![
+      PlaylistFolderItem::Playlist {
+        index: 0,
+        current_id: 0,
+      },
+      PlaylistFolderItem::Playlist {
+        index: 1,
+        current_id: 0,
+      },
+    ];
+    let content = rendered(&app, Rect::new(0, 0, 40, 40));
+    assert!(
+      content.contains("Playlists (2)"),
+      "panel title should name the listed row count: {content}"
+    );
+  }
+
+  /// `active_playlist_index` (set on Enter when a playlist's tracks open, see
+  /// `handlers::playlist::open_spotify_row`) marks the row the track table is
+  /// currently browsing — mirroring the "▶" the track table already puts on
+  /// the currently-playing track, one level up in the sidebar.
+  #[test]
+  fn the_open_playlist_is_marked_in_the_sidebar() {
+    use crate::core::app::PlaylistFolderItem;
+    use crate::core::test_helpers::playlist_info;
+    let mut app = App::default();
+    *app.all_playlists_mut() = vec![
+      playlist_info("p1", "My Mix", "me", false),
+      playlist_info("p2", "Chill", "me", false),
+    ];
+    *app.playlist_folder_items_mut() = vec![
+      PlaylistFolderItem::Playlist {
+        index: 0,
+        current_id: 0,
+      },
+      PlaylistFolderItem::Playlist {
+        index: 1,
+        current_id: 0,
+      },
+    ];
+    app.view.active_playlist_index = Some(1);
+
+    let content = rendered(&app, Rect::new(0, 0, 40, 40));
+    assert!(
+      content.contains("▶ Chill"),
+      "the open playlist (index 1, Chill) should carry the marker: {content}"
+    );
+    assert!(
+      !content.contains("▶ My Mix"),
+      "a playlist that isn't open must not carry the marker: {content}"
+    );
+  }
+
+  /// No open playlist (`active_playlist_index` is `None`, e.g. nothing has
+  /// been opened yet this session) means no playlist row carries the marker.
+  /// (The sidebar's own cursor highlight also defaults to "▶", on whichever
+  /// row has keyboard focus in the unrelated Library panel above — this only
+  /// checks the playlist row's own text, not the whole screen.)
+  #[test]
+  fn no_marker_when_no_playlist_is_open() {
+    use crate::core::app::PlaylistFolderItem;
+    use crate::core::test_helpers::playlist_info;
+    let mut app = App::default();
+    *app.all_playlists_mut() = vec![playlist_info("p1", "My Mix", "me", false)];
+    *app.playlist_folder_items_mut() = vec![PlaylistFolderItem::Playlist {
+      index: 0,
+      current_id: 0,
+    }];
+    assert_eq!(app.view.active_playlist_index, None);
+
+    let content = rendered(&app, Rect::new(0, 0, 40, 40));
+    assert!(
+      !content.contains("▶ My Mix"),
+      "no playlist is open, so the row must not carry the marker: {content}"
     );
   }
 
