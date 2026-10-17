@@ -1189,6 +1189,45 @@ fn render_local_playbar(f: &mut Frame<'_>, app: &App, layout_chunk: Rect, view: 
   }
 }
 
+/// Builds the "Ready (device | Shuffle: ... | Volume: ...%)" playbar title,
+/// dropping segments by priority as `width` tightens so the text never runs
+/// past the block's border into its corner glyph. Ratatui's block title
+/// clips silently with no ellipsis, so on a 60-column terminal the
+/// unconditional full title used to render as `"Ready   (…Volume: 50%)"` cut
+/// mid-word right up against the border — this keeps "Ready" plus the
+/// volume (the two facts a glance at the playbar actually needs) and sheds
+/// shuffle/repeat, then the device name, before the full string would do
+/// that on its own.
+fn ready_title(
+  width: u16,
+  device_name: &str,
+  shuffle_text: &str,
+  repeat_text: &str,
+  volume: u32,
+) -> String {
+  // Leave room for the block's left/right border columns.
+  let budget = width.saturating_sub(2) as usize;
+
+  let full = format!(
+    "Ready   ({device_name} | Shuffle: {shuffle_text:-3} | Repeat: {repeat_text:-5} | Volume: {volume:-2}%)"
+  );
+  if full.chars().count() <= budget {
+    return full;
+  }
+
+  let with_volume_only = format!("Ready   ({device_name} | Volume: {volume}%)");
+  if with_volume_only.chars().count() <= budget {
+    return with_volume_only;
+  }
+
+  let without_device = format!("Ready (Volume: {volume}%)");
+  if without_device.chars().count() <= budget {
+    return without_device;
+  }
+
+  "Ready".to_string()
+}
+
 pub fn draw_playbar(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
   // The Music app owns playback: show its track, not the paused Spotify one.
   #[cfg(feature = "apple-music")]
@@ -1572,12 +1611,12 @@ pub fn draw_playbar(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
         RepeatState::Track => "Track",
         RepeatState::Context => "All",
       };
-      let title = format!(
-        "Ready   ({} | Shuffle: {:-3} | Repeat: {:-5} | Volume: {:-2}%)",
-        current_playback_context.device.name,
+      let title = ready_title(
+        layout_chunk.width,
+        &current_playback_context.device.name,
         shuffle_text,
         repeat_text,
-        app.desired_volume()
+        app.desired_volume(),
       );
       let current_route = app.get_current_route();
       let highlight_state = (
@@ -2467,6 +2506,62 @@ mod tests {
     assert!(
       !content.contains("Nothing is playing"),
       "the no-session hint must not fight the status message for the same line: {content}"
+    );
+  }
+
+  #[test]
+  fn ready_title_fits_everything_when_wide_enough() {
+    let title = ready_title(80, "spotatui", "Off", "Off", 50);
+    assert!(title.starts_with("Ready"));
+    assert!(title.contains("spotatui"));
+    assert!(title.contains("Shuffle"));
+    assert!(title.contains("Repeat"));
+    assert!(title.contains("Volume: 50%"));
+  }
+
+  #[test]
+  fn ready_title_drops_shuffle_and_repeat_before_the_device_name() {
+    let title = ready_title(55, "a very long device name", "On", "Track", 50);
+    assert!(
+      !title.contains("Shuffle"),
+      "shuffle should be dropped first: {title}"
+    );
+    assert!(
+      !title.contains("Repeat"),
+      "repeat should be dropped first: {title}"
+    );
+    assert!(
+      title.contains("a very long device name"),
+      "the device name should survive at this width: {title}"
+    );
+  }
+
+  #[test]
+  fn ready_title_drops_the_device_name_before_falling_back_to_ready_alone() {
+    let title = ready_title(21, "a very long device name indeed", "On", "Track", 50);
+    assert_eq!(title, "Ready (Volume: 50%)");
+  }
+
+  #[test]
+  fn ready_title_falls_back_to_bare_ready_on_extreme_widths() {
+    let title = ready_title(6, "device", "On", "Track", 50);
+    assert_eq!(title, "Ready");
+  }
+
+  #[test]
+  fn ready_playbar_keeps_volume_legible_on_a_narrow_terminal() {
+    // Regression for the audit finding: at 60 columns the unconditional
+    // "Ready   (spotatui | Shuffle: Off | Repeat: Off | Volume: 50%)" used
+    // to run past the border and clip to "Volume:\u{256e}" with no ellipsis.
+    let app = idle_native_app();
+    let content = render_playbar(&app, 60, 6);
+    assert!(
+      content.contains("Volume: 50%"),
+      "the volume must stay fully legible on a narrow playbar: {content}"
+    );
+    assert!(
+      !content.contains("Volume:\u{256e}"),
+      "the title must not run into the border's corner glyph: {content}"
     );
   }
 }

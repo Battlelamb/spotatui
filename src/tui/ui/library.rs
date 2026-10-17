@@ -259,8 +259,9 @@ pub fn draw_playlist_block(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
 }
 
 pub fn draw_user_block(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
-  let lib_constraints = library_constraints(&app.runtime_state);
   if is_wide_layout(app) {
+    let lib_constraints =
+      library_constraints(&app.runtime_state, layout_chunk.height.saturating_sub(3));
     let [input_area, library_area, playlist_area] = layout_chunk.layout(&Layout::vertical([
       Constraint::Length(3),
       lib_constraints[0],
@@ -274,6 +275,7 @@ pub fn draw_user_block(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
     draw_library_block(f, app, library_area);
     draw_playlist_block(f, app, playlist_area);
   } else {
+    let lib_constraints = library_constraints(&app.runtime_state, layout_chunk.height);
     let [library_area, playlist_area] = layout_chunk.layout(&Layout::vertical(lib_constraints));
     draw_library_block(f, app, library_area);
     draw_playlist_block(f, app, playlist_area);

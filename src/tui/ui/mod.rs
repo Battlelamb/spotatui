@@ -23,8 +23,16 @@ pub mod tables;
 pub mod util;
 
 use crate::core::app::{App, RouteId};
-use crate::tui::layout::{compute_main_layout, is_wide_layout};
-use ratatui::{layout::Rect, Frame};
+use crate::tui::layout::{
+  compute_main_layout, is_wide_layout, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH,
+};
+use ratatui::{
+  layout::{Alignment, Rect},
+  style::{Modifier, Style},
+  text::Line,
+  widgets::{Paragraph, Wrap},
+  Frame,
+};
 
 pub use self::artist::draw_artist_albums;
 pub use self::create_playlist::draw_create_playlist_form;
@@ -51,26 +59,57 @@ pub use self::tables::{
   draw_recently_played_table, draw_recommendations_table, draw_show_episodes, draw_song_table,
 };
 pub fn draw_main_layout(f: &mut Frame<'_>, app: &App) {
-  if let Some(areas) = compute_main_layout(app) {
-    // In wide layout the input row lives inside the sidebar and is drawn by
-    // draw_user_block (it varies per source); the top row is only drawn here.
-    if !is_wide_layout(app) {
-      if let (Some(input_area), Some(help_area), Some(settings_area)) =
-        (areas.input, areas.help, areas.settings)
-      {
-        draw_input_and_help_box(f, app, input_area, help_area, settings_area);
-      }
+  let Some(areas) = compute_main_layout(app) else {
+    // Below the hard floor (`is_terminal_too_small`), no arrangement of the
+    // sidebar/content/playbar leaves anything legible, so show one plain
+    // message instead of a broken or overlapping layout.
+    draw_terminal_too_small(f, app);
+    return;
+  };
+
+  // In wide layout the input row lives inside the sidebar and is drawn by
+  // draw_user_block (it varies per source); the top row is only drawn here.
+  if !is_wide_layout(app) {
+    if let (Some(input_area), Some(help_area), Some(settings_area)) =
+      (areas.input, areas.help, areas.settings)
+    {
+      draw_input_and_help_box(f, app, input_area, help_area, settings_area);
     }
-    draw_user_block(f, app, areas.sidebar);
-    draw_route_content(f, app, areas.content);
-    draw_playbar(f, app, areas.playbar);
   }
+  draw_user_block(f, app, areas.sidebar);
+  draw_route_content(f, app, areas.content);
+  draw_playbar(f, app, areas.playbar);
 
   // Possibly draw confirm dialog
   draw_dialog(f, app);
 
   // Possibly draw sort menu
   draw_sort_menu(f, app);
+}
+
+fn draw_terminal_too_small(f: &mut Frame<'_>, app: &App) {
+  let area = f.area();
+  let lines = vec![
+    Line::styled(
+      "Terminal too small",
+      Style::default()
+        .fg(app.user_config.theme.error_text.into())
+        .add_modifier(Modifier::BOLD),
+    ),
+    Line::styled(
+      format!(
+        "Resize to at least {MIN_TERMINAL_WIDTH}x{MIN_TERMINAL_HEIGHT} (currently {}x{})",
+        area.width, area.height
+      ),
+      Style::default().fg(app.user_config.theme.text.into()),
+    ),
+  ];
+  f.render_widget(
+    Paragraph::new(lines)
+      .alignment(Alignment::Center)
+      .wrap(Wrap { trim: true }),
+    area,
+  );
 }
 
 fn draw_route_content(f: &mut Frame<'_>, app: &App, content_area: Rect) {
@@ -236,5 +275,31 @@ mod tests {
       "missing selected period label"
     );
     assert!(all_text.contains("Top Tracks"), "missing Top Tracks panel");
+  }
+
+  #[test]
+  fn below_the_hard_floor_shows_a_resize_hint_instead_of_a_broken_layout() {
+    let (_, buffer) = render(40, 12);
+    let all_text: String = (0..12).map(|y| row_text(&buffer, y)).collect();
+    assert!(
+      all_text.contains("Terminal too small"),
+      "missing the too-small headline: {all_text}"
+    );
+    // The hint itself must wrap rather than clip, or the one thing a user
+    // actually needs — the size to resize to — gets cut off.
+    assert!(
+      all_text.contains("50x15") && all_text.contains("40x12"),
+      "resize hint must not clip: {all_text}"
+    );
+  }
+
+  #[test]
+  fn at_the_hard_floor_the_real_layout_renders() {
+    let (_, buffer) = render(60, 20);
+    let all_text: String = (0..20).map(|y| row_text(&buffer, y)).collect();
+    assert!(
+      !all_text.contains("Terminal too small"),
+      "60x20 clears the hard floor and should render normally: {all_text}"
+    );
   }
 }

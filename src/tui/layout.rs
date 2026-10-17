@@ -7,6 +7,30 @@ pub const COMPACT_TOP_ROW_THRESHOLD: u16 = 60;
 const COMPACT_HELP_WIDTH: u16 = 6;
 const COMPACT_SETTINGS_WIDTH: u16 = 10;
 
+/// Below this width or height, the main layout cannot show anything legible
+/// (the sidebar/content split, the 3-row input bar and the playbar no longer
+/// leave room for content), so the caller falls back to a plain "too small"
+/// message instead of rendering a broken/overlapping layout.
+pub const MIN_TERMINAL_WIDTH: u16 = 50;
+pub const MIN_TERMINAL_HEIGHT: u16 = 15;
+
+/// Below this width, the sidebar (Library/Playlists) is auto-collapsed on
+/// routes that are not themselves the sidebar, trading a column that is too
+/// narrow to show playlist names for full-width content. Reaching Library or
+/// Playlists (active or hovered) always brings the sidebar back regardless of
+/// width, same as the user-selectable `sidebar_position = "hidden"` behavior
+/// this reuses.
+const SIDEBAR_AUTO_COLLAPSE_WIDTH: u16 = 70;
+
+/// A panel below this many rows has nothing but its own border visible (2
+/// border rows + 0-1 content rows), so the library/playlist split below
+/// enforces this as a floor on each panel's height.
+const MIN_SIDEBAR_PANEL_ROWS: u16 = 5;
+
+pub fn is_terminal_too_small(width: u16, height: u16) -> bool {
+  width < MIN_TERMINAL_WIDTH || height < MIN_TERMINAL_HEIGHT
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MainLayoutAreas {
   pub input: Option<Rect>,
@@ -42,7 +66,7 @@ pub fn is_wide_layout(app: &App) -> bool {
 }
 
 pub fn compute_main_layout(app: &App) -> Option<MainLayoutAreas> {
-  if app.view.size.width == 0 || app.view.size.height == 0 {
+  if is_terminal_too_small(app.view.size.width, app.view.size.height) {
     return None;
   }
 
@@ -87,8 +111,8 @@ pub fn compute_main_layout(app: &App) -> Option<MainLayoutAreas> {
   };
 
   let (user_area, content_area) = split_routes_area(app, routes_area);
-  let library = library_constraints(runtime_state);
   let (input, help, settings, library_area, playlist_area) = if wide_layout {
+    let library = library_constraints(runtime_state, user_area.height.saturating_sub(3));
     let [input_area, library_area, playlist_area] = user_area.layout(&Layout::vertical([
       Constraint::Length(3),
       library[0],
@@ -104,6 +128,7 @@ pub fn compute_main_layout(app: &App) -> Option<MainLayoutAreas> {
       playlist_area,
     )
   } else {
+    let library = library_constraints(runtime_state, user_area.height);
     let [library_area, playlist_area] =
       user_area.layout(&Layout::vertical([library[0], library[1]]));
     if let Some(input_area) = input_area {
@@ -168,7 +193,9 @@ fn split_routes_area(app: &App, routes_area: Rect) -> (Rect, Rect) {
 }
 
 fn sidebar_is_hidden(app: &App) -> bool {
-  if app.user_config.behavior.sidebar_position != "hidden" {
+  let user_hidden = app.user_config.behavior.sidebar_position == "hidden";
+  let auto_collapsed = !is_wide_layout(app) && app.view.size.width < SIDEBAR_AUTO_COLLAPSE_WIDTH;
+  if !user_hidden && !auto_collapsed {
     return false;
   }
 
@@ -215,12 +242,28 @@ pub fn playbar_constraint(state: &RuntimeState) -> Constraint {
 }
 
 /// Returns vertical constraints for the [library, playlists] split within the sidebar.
-pub fn library_constraints(state: &RuntimeState) -> [Constraint; 2] {
-  let library = state.library_height_percent.min(100) as u16;
-  let playlists = 100u16.saturating_sub(library);
+///
+/// `available_height` is the sidebar body's height (excluding the wide-layout
+/// input row). A plain percentage split can starve one panel down to just its
+/// own border on short terminals (e.g. 30% of 11 rows leaves only 1 content
+/// row); below [`MIN_SIDEBAR_PANEL_ROWS`] this instead gives each panel a
+/// fixed floor and lets the rest flow to the other, so both stay legible.
+pub fn library_constraints(state: &RuntimeState, available_height: u16) -> [Constraint; 2] {
+  let library_pct = state.library_height_percent.min(100) as u16;
+  let playlists_pct = 100u16.saturating_sub(library_pct);
+
+  if available_height > 0 && library_pct > 0 && playlists_pct > 0 {
+    let library_rows = available_height * library_pct / 100;
+    let playlists_rows = available_height.saturating_sub(library_rows);
+    if library_rows < MIN_SIDEBAR_PANEL_ROWS || playlists_rows < MIN_SIDEBAR_PANEL_ROWS {
+      let floor = MIN_SIDEBAR_PANEL_ROWS.min(available_height / 2).max(1);
+      return [Constraint::Length(floor), Constraint::Min(floor)];
+    }
+  }
+
   [
-    Constraint::Percentage(library),
-    Constraint::Percentage(playlists),
+    Constraint::Percentage(library_pct),
+    Constraint::Percentage(playlists_pct),
   ]
 }
 
@@ -353,7 +396,7 @@ mod tests {
   #[test]
   fn default_library_is_30_percent() {
     let b = make_state_with_library(30);
-    let [lib, playlists] = library_constraints(&b);
+    let [lib, playlists] = library_constraints(&b, 100);
     assert_eq!(lib, Constraint::Percentage(30));
     assert_eq!(playlists, Constraint::Percentage(70));
   }
@@ -361,7 +404,7 @@ mod tests {
   #[test]
   fn hidden_library_gives_zero_percent() {
     let b = make_state_with_library(0);
-    let [lib, playlists] = library_constraints(&b);
+    let [lib, playlists] = library_constraints(&b, 100);
     assert_eq!(lib, Constraint::Percentage(0));
     assert_eq!(playlists, Constraint::Percentage(100));
   }
@@ -370,9 +413,28 @@ mod tests {
   fn library_over_100_percent_is_clamped() {
     let mut b = make_state_with_library(30);
     b.library_height_percent = 255;
-    let [lib, playlists] = library_constraints(&b);
+    let [lib, playlists] = library_constraints(&b, 100);
     assert_eq!(lib, Constraint::Percentage(100));
     assert_eq!(playlists, Constraint::Percentage(0));
+  }
+
+  #[test]
+  fn narrow_terminal_height_gives_each_library_panel_a_row_floor() {
+    // At 30%/70% of 11 rows the library panel would get only 3 rows (1
+    // content row after its border) — below `MIN_SIDEBAR_PANEL_ROWS`, so both
+    // panels get a fixed floor instead of a starved percentage split.
+    let b = make_state_with_library(30);
+    let [lib, playlists] = library_constraints(&b, 11);
+    assert_eq!(lib, Constraint::Length(5));
+    assert_eq!(playlists, Constraint::Min(5));
+  }
+
+  #[test]
+  fn generous_terminal_height_keeps_the_percentage_split() {
+    let b = make_state_with_library(30);
+    let [lib, playlists] = library_constraints(&b, 40);
+    assert_eq!(lib, Constraint::Percentage(30));
+    assert_eq!(playlists, Constraint::Percentage(70));
   }
 
   #[test]
@@ -409,5 +471,75 @@ mod tests {
     let area = Rect::new(0, 0, 60, 12);
 
     assert_eq!(miniplayer_playbar_area(area), Rect::new(1, 1, 58, 10));
+  }
+
+  fn app_with_size(width: u16, height: u16) -> App {
+    let mut app = App::default();
+    app.view.size = crate::core::geometry::Viewport { width, height };
+    // `App::default()`'s navigation stack already starts on `RouteId::Home`,
+    // so `push_navigation_stack(RouteId::Home, ...)` would be deduped as a
+    // no-op (same route id as the top frame) and leave the default route's
+    // `hovered_block: Library` in place. Set the top frame's blocks directly
+    // instead so callers asserting on `hovered_block` see `Home`, not the
+    // leftover default.
+    app.set_current_route_state(
+      Some(crate::core::app::ActiveBlock::Home),
+      Some(crate::core::app::ActiveBlock::Home),
+    );
+    app
+  }
+
+  #[test]
+  fn forty_by_twelve_is_below_the_hard_floor() {
+    assert!(is_terminal_too_small(40, 12));
+  }
+
+  #[test]
+  fn sixty_by_twenty_clears_the_hard_floor() {
+    assert!(!is_terminal_too_small(60, 20));
+  }
+
+  #[test]
+  fn compute_main_layout_gives_up_below_the_hard_floor() {
+    let app = app_with_size(40, 12);
+    assert!(compute_main_layout(&app).is_none());
+  }
+
+  #[test]
+  fn sidebar_auto_collapses_on_a_narrow_terminal_outside_the_library() {
+    let app = app_with_size(60, 20);
+    let areas = compute_main_layout(&app).expect("above the hard floor");
+    assert_eq!(areas.sidebar.width, 0, "sidebar should have collapsed");
+    assert_eq!(
+      areas.content.width, 60,
+      "content should take the full width"
+    );
+  }
+
+  #[test]
+  fn sidebar_stays_visible_at_eighty_wide() {
+    // Only widths below SIDEBAR_AUTO_COLLAPSE_WIDTH auto-collapse, so this
+    // audit's 80x24 target keeps its sidebar.
+    let app = app_with_size(80, 24);
+    let areas = compute_main_layout(&app).expect("above the hard floor");
+    assert!(areas.sidebar.width > 0, "80 cols should keep the sidebar");
+  }
+
+  #[test]
+  fn sidebar_reappears_when_library_is_active_on_a_narrow_terminal() {
+    let mut app = App::default();
+    app.view.size = crate::core::geometry::Viewport {
+      width: 60,
+      height: 20,
+    };
+    app.push_navigation_stack(
+      crate::core::app::RouteId::Home,
+      crate::core::app::ActiveBlock::Library,
+    );
+    let areas = compute_main_layout(&app).expect("above the hard floor");
+    assert!(
+      areas.sidebar.width > 0,
+      "the Library panel itself must stay visible"
+    );
   }
 }
