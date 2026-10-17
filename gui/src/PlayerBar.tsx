@@ -131,6 +131,16 @@ export function PlayerBar({
         >
           <Glyph name="queue" />
         </button>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Private session"
+          aria-pressed={item?.is_private_session ?? false}
+          disabled={!connected}
+          onClick={() => send("TogglePrivateSession")}
+        >
+          <Glyph name="lock" filled={item?.is_private_session ?? false} />
+        </button>
         <div className="devices-box" ref={devicesBox}>
           <button
             type="button"

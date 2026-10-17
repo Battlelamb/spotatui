@@ -353,3 +353,20 @@ pkg-fmt = "tgz"
 [package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
 pkg-url = "{ repo }/releases/download/v{ version }/spotatui-windows-x86_64.zip"
 pkg-fmt = "zip"
+
+# SPO-17 local-only dev patch, DO NOT MERGE/PUBLISH: points the connect crate at
+# the sibling `~/Projects/.wt/SPO-17-librespot` worktree (branch improve/SPO-17)
+# carrying the unpublished `Spirc::set_private_session`/`ConnectState::
+# set_private_session` setter, so the private-session Action can be built and
+# tested locally before the fork crate is actually published and the lockstep
+# `=0.8.6` pin above is bumped for real. The patched crate's own manifest
+# version is still 0.8.6, so it satisfies that pin unchanged. Remove this
+# table (and bump the pin) once the fork publishes the real release.
+[patch.crates-io]
+spotatui-librespot-connect = { path = "../SPO-17-librespot/connect" }
+spotatui-librespot-core = { path = "../SPO-17-librespot/core" }
+spotatui-librespot-oauth = { path = "../SPO-17-librespot/oauth" }
+spotatui-librespot-metadata = { path = "../SPO-17-librespot/metadata" }
+spotatui-librespot-protocol = { path = "../SPO-17-librespot/protocol" }
+spotatui-librespot-playback = { path = "../SPO-17-librespot/playback" }
+spotatui-librespot-audio = { path = "../SPO-17-librespot/audio" }

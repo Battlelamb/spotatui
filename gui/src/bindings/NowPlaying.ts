@@ -12,4 +12,8 @@ context_name: string | null,
 /**
  * The delivered Qobuz stream quality, such as `FLAC 24/96`; `null` for every other source.
  */
-quality: string | null, };
+quality: string | null, 
+/**
+ * Spotify's private session: while `true`, native-streaming plays are excluded from "Recently played", the taste profile and followers' activity. Runtime-only - always `false` again after a restart.
+ */
+is_private_session: boolean, };

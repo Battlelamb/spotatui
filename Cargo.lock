@@ -5894,8 +5894,6 @@ dependencies = [
 [[package]]
 name = "spotatui-librespot-audio"
 version = "0.8.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "207edb6de6ce5a6c89dc970abead84a2ea49bbdc4901d35a201a3cb97aece264"
 dependencies = [
  "aes",
  "bytes",
@@ -5914,8 +5912,6 @@ dependencies = [
 [[package]]
 name = "spotatui-librespot-connect"
 version = "0.8.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db9e4a8941c0a428751e586dd770adbf0a9201fb1438cc2f3163efa87279c061"
 dependencies = [
  "futures-util",
  "log",
@@ -5934,8 +5930,6 @@ dependencies = [
 [[package]]
 name = "spotatui-librespot-core"
 version = "0.8.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "70bede685fabe91c30ae9b354fe6bbb83002ae5ce90ea5b28bd533c259a28308"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -5993,8 +5987,6 @@ dependencies = [
 [[package]]
 name = "spotatui-librespot-metadata"
 version = "0.8.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a8b84fd071bdc0a0cb974bc64fe54b5229d15f6d6e41510cdc5928b306ec9f5"
 dependencies = [
  "async-trait",
  "bytes",
@@ -6011,8 +6003,6 @@ dependencies = [
 [[package]]
 name = "spotatui-librespot-oauth"
 version = "0.8.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "351dfcababf118dcbbfe6de4a5f0091c54a9f61a4f380482efca8d4c90f0eba5"
 dependencies = [
  "log",
  "oauth2",
@@ -6026,8 +6016,6 @@ dependencies = [
 [[package]]
 name = "spotatui-librespot-playback"
 version = "0.8.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2667b17b41f590c553f9eb98f7bf9c150758cff2e578310eb1bb8108e39f6dc0"
 dependencies = [
  "alsa 0.10.0",
  "cpal 0.16.0",
@@ -6059,8 +6047,6 @@ dependencies = [
 [[package]]
 name = "spotatui-librespot-protocol"
 version = "0.8.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ada3e2e81c648817db2a74a292d4db9ead9b382def85f143dfbe4e9323aef55"
 dependencies = [
  "protobuf",
  "protobuf-codegen",

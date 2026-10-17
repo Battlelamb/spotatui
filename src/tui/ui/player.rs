@@ -1405,6 +1405,12 @@ pub fn draw_playbar(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
           Style::default().fg(app.user_config.theme.playbar_text.into()),
         ));
       }
+      if app.is_private_session() {
+        title_spans.push(Span::styled(
+          " | 🔒 Private",
+          Style::default().fg(app.user_config.theme.playbar_text.into()),
+        ));
+      }
 
       let title_block = Block::default()
         .borders(Borders::ALL)
@@ -1601,6 +1607,12 @@ pub fn draw_playbar(f: &mut Frame<'_>, app: &App, layout_chunk: Rect) {
           get_color(highlight_state, app.user_config.theme)
         };
         title_spans.push(Span::styled(format!(" | {}", message), msg_style));
+      }
+      if app.is_private_session() {
+        title_spans.push(Span::styled(
+          " | 🔒 Private",
+          Style::default().fg(app.user_config.theme.playbar_text.into()),
+        ));
       }
 
       let title_block = Block::default()
@@ -2467,6 +2479,37 @@ mod tests {
     assert!(
       !content.contains("Nothing is playing"),
       "the no-session hint must not fight the status message for the same line: {content}"
+    );
+  }
+
+  #[test]
+  fn private_session_shows_a_lock_indicator_on_the_main_spotify_playbar() {
+    let mut app = native_app_with_item(Some(PlayableItem::Track(
+      crate::core::test_helpers::full_track("0123456789012345678901", "Track"),
+    )));
+    assert!(
+      !render_playbar(&app, 120, 6).contains("Private"),
+      "a fresh session should not claim to be private"
+    );
+
+    app.toggle_private_session();
+
+    assert!(
+      render_playbar(&app, 120, 6).contains("Private"),
+      "the main Spotify playbar should show the lock indicator once private session is on"
+    );
+  }
+
+  #[test]
+  fn private_session_shows_a_lock_indicator_on_the_ready_playbar() {
+    let mut app = idle_native_app();
+    assert!(!render_playbar(&app, 120, 6).contains("Private"));
+
+    app.toggle_private_session();
+
+    assert!(
+      render_playbar(&app, 120, 6).contains("Private"),
+      "the no-track-yet \"Ready\" playbar should also show the lock indicator"
     );
   }
 }

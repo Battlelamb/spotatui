@@ -18,6 +18,7 @@ const song: NowPlaying = {
   is_playing: false,
   is_live: false,
   shuffle: false,
+  is_private_session: false,
   repeat: "off",
   context_uri: null,
   context_name: null,
@@ -81,6 +82,15 @@ describe("PlayerBar", () => {
     expect(html).toContain("<sup>1</sup>");
   });
 
+  it("offers the private session toggle, pressed when the device reports it on", () => {
+    expect(tag(player(song), "Private session")).toContain(
+      'aria-pressed="false"',
+    );
+    expect(
+      tag(player({ ...song, is_private_session: true }), "Private session"),
+    ).toContain('aria-pressed="true"');
+  });
+
   it("offers the heart for a Spotify song only, pressed when it is liked", () => {
     const spotify = { ...song, uri: "spotify:track:4uLU6hMCjMI75M1A2tKUQC" };
     expect(tag(player(song), "Like")).toBe("");
@@ -138,7 +148,13 @@ describe("PlayerBar", () => {
 
   it("disables the transport and the device picker without a connection", () => {
     const html = player(song, { connected: false });
-    for (const label of ["Play", "Next", "Connect to a device", "Mute"])
+    for (const label of [
+      "Play",
+      "Next",
+      "Connect to a device",
+      "Mute",
+      "Private session",
+    ])
       expect(tag(html, label)).toContain('disabled=""');
     expect(tag(html, "Seek")).toContain('aria-disabled="true"');
     expect(tag(html, "Full screen")).not.toContain("disabled");

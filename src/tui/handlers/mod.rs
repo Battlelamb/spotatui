@@ -273,6 +273,9 @@ pub fn handle_app(key: Key, app: &mut App) {
     _ if key == app.user_config.keys.repeat => {
       app.apply(Action::CycleRepeat);
     }
+    _ if key == app.user_config.keys.private_session => {
+      app.apply(Action::TogglePrivateSession);
+    }
     Key::Ctrl('f')
       if app.get_current_route().active_block == ActiveBlock::TrackTable
         && (app.is_playlist_track_table_context()

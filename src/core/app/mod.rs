@@ -116,6 +116,7 @@ mod playlist_pages;
 mod playlist_sync;
 mod playlists;
 mod plugins;
+mod private_session;
 mod queue;
 mod queue_suspend;
 mod recap;
@@ -544,6 +545,12 @@ pub struct App {
   /// Reference to the native streaming player for direct control (bypasses event channel)
   #[cfg(feature = "streaming")]
   pub streaming_player: Option<Arc<crate::infra::player::StreamingPlayer>>,
+  /// Private session intent: while true, native-streaming plays should not
+  /// appear in "Recently played", feed the taste profile, or be visible to
+  /// followers. Runtime-only - never written to `config.yml`/`state.yml`, so
+  /// a restart always starts out of private session. Read with
+  /// [`App::is_private_session`]; toggled with [`App::toggle_private_session`].
+  is_private_session: bool,
   /// Player-global repeat mode for the decoded (non-Spotify) sources
   /// (Local / Subsonic / YouTube). Decoded sources have no Spotify
   /// `current_playback_context`, so their repeat lives here instead of in

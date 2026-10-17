@@ -273,6 +273,20 @@ fn toggle_shuffle_flips_the_spotify_shuffle_state() {
   assert!(matches!(rx.try_recv(), Ok(IoEvent::Shuffle(true))));
 }
 
+#[test]
+fn toggle_private_session_flips_the_intent_flag_both_ways() {
+  let (mut app, _rx) = app_with_channel();
+  assert!(!app.is_private_session());
+
+  app.apply(Action::TogglePrivateSession);
+  assert!(app.is_private_session());
+  assert_eq!(app.status_message(), Some("Private session on"));
+
+  app.apply(Action::TogglePrivateSession);
+  assert!(!app.is_private_session());
+  assert_eq!(app.status_message(), Some("Private session off"));
+}
+
 // --- transport without a Spotify session ---
 
 #[test]

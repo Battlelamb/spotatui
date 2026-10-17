@@ -109,12 +109,14 @@ pub(crate) fn setting_requirement(id: &str) -> Requirement {
     | "behavior.streaming_bitrate"
     | "behavior.streaming_audio_cache"
     | "behavior.streaming_autoplay"
+    | "behavior.private_session"
     | "keys.jump_to_album"
     | "keys.jump_to_artist_album"
     | "keys.jump_to_context"
     | "keys.copy_song_url"
     | "keys.copy_album_url"
-    | "keys.listening_party" => Requirement::SpotifySession,
+    | "keys.listening_party"
+    | "keys.private_session" => Requirement::SpotifySession,
     // The like key favorites the station under Radio.
     "keys.like_track" => Requirement::AnyOf(&[
       Requirement::Capability(Capability::Like),
@@ -431,6 +433,13 @@ impl App {
           name: "Autoplay".to_string(),
           description: "Play related songs when a list ends (applies on restart)".to_string(),
           value: SettingValue::Bool(self.user_config.behavior.streaming_autoplay),
+        },
+        #[cfg(feature = "streaming")]
+        SettingItem {
+          id: "behavior.private_session".to_string(),
+          name: "Private Session".to_string(),
+          description: "Hide native-streaming plays from \"Recently played\", your taste profile, and followers. Runtime-only: always off again after a restart.".to_string(),
+          value: SettingValue::Bool(self.is_private_session()),
         },
         SettingItem {
           id: "behavior.startup_behavior".to_string(),
@@ -829,6 +838,13 @@ impl App {
           name: "Repeat".to_string(),
           description: "Cycle repeat mode".to_string(),
           value: SettingValue::Key(key_to_config_string(&self.user_config.keys.repeat)),
+        },
+        #[cfg(feature = "streaming")]
+        SettingItem {
+          id: "keys.private_session".to_string(),
+          name: "Private Session".to_string(),
+          description: "Toggle private session".to_string(),
+          value: SettingValue::Key(key_to_config_string(&self.user_config.keys.private_session)),
         },
         SettingItem {
           id: "keys.search".to_string(),

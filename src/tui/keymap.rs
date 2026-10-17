@@ -145,6 +145,12 @@ pub fn help_entries() -> Vec<HelpEntry> {
     .needs(SESSION),
     row("Cycle repeat mode", Binding(|k| k.repeat), "General"),
     row(
+      "Toggle private session",
+      Binding(|k| k.private_session),
+      "General",
+    )
+    .needs(SESSION),
+    row(
       "Move selection left",
       Custom(|app| {
         format!(
@@ -570,6 +576,7 @@ pub fn default_binding(action: &Action) -> Exposure<TuiSurface> {
     Action::ToggleShuffle => binding(|k| k.shuffle),
     Action::CycleRepeat => binding(|k| k.repeat),
     Action::SetRepeat(_) => Unbound("the terminal cycles repeat, it never sets it"),
+    Action::TogglePrivateSession => binding(|k| k.private_session),
     Action::PlayUris { .. } => literal(
       ENTER,
       "Track table / search songs / artist top tracks / recently played",
@@ -1104,6 +1111,7 @@ mod tests {
       Action::ToggleShuffle,
       Action::CycleRepeat,
       Action::SetRepeat(RepeatSetting::Off),
+      Action::TogglePrivateSession,
       Action::PlayUris {
         uris: vec![],
         offset: None,

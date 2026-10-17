@@ -310,6 +310,26 @@ impl App {
             self.user_config.behavior.streaming_autoplay = *v;
           }
         }
+        // Runtime-only intent, deliberately not written to `self.user_config` -
+        // mirrors `App::toggle_private_session` (can't call it here: that
+        // takes `&mut self`, which conflicts with the `&self.settings_items`
+        // this loop iterates over) so a save from the Settings screen pushes
+        // the new state to the Connect device the same way the key does.
+        "behavior.private_session" => {
+          if let SettingValue::Bool(v) = &setting.value {
+            if *v != self.is_private_session {
+              self.is_private_session = *v;
+              #[cfg(feature = "streaming")]
+              if let Some(ref player) = self.streaming_player {
+                if let Err(error) = player.set_private_session(*v) {
+                  log::warn!(
+                    "failed to update the Connect device's private session state: {error}"
+                  );
+                }
+              }
+            }
+          }
+        }
         "behavior.enable_announcements" => {
           if let SettingValue::Bool(v) = &setting.value {
             self.user_config.behavior.enable_announcements = *v;
@@ -630,6 +650,13 @@ impl App {
           if let SettingValue::Key(v) = &setting.value {
             if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {
               self.user_config.keys.repeat = key;
+            }
+          }
+        }
+        "keys.private_session" => {
+          if let SettingValue::Key(v) = &setting.value {
+            if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {
+              self.user_config.keys.private_session = key;
             }
           }
         }
@@ -1133,5 +1160,25 @@ mod tests {
     app.apply_settings_changes();
     assert_eq!(app.user_config.behavior.playing_icon, "»");
     assert_eq!(app.status_message(), None);
+  }
+
+  #[test]
+  fn private_session_setting_flips_the_app_flag_both_ways() {
+    let mut app = make_app_simple();
+    assert!(!app.is_private_session());
+
+    app.settings_items = vec![setting(
+      "behavior.private_session",
+      SettingValue::Bool(true),
+    )];
+    app.apply_settings_changes();
+    assert!(app.is_private_session());
+
+    app.settings_items = vec![setting(
+      "behavior.private_session",
+      SettingValue::Bool(false),
+    )];
+    app.apply_settings_changes();
+    assert!(!app.is_private_session());
   }
 }

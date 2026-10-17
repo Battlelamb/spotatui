@@ -85,6 +85,7 @@ enum DeferredPlayerCommand {
   Shuffle(bool),
   Repeat(bool),
   RepeatTrack(bool),
+  PrivateSession(bool),
   Activate,
   Transfer(Option<TransferRequest>),
   DirectLoad(SpotifyUri, bool),
@@ -123,6 +124,7 @@ impl DeferredPlayerCommand {
       Self::Shuffle(shuffle) => spirc.shuffle(shuffle),
       Self::Repeat(repeat) => spirc.repeat(repeat),
       Self::RepeatTrack(repeat) => spirc.repeat_track(repeat),
+      Self::PrivateSession(is_private) => spirc.set_private_session(is_private),
       Self::Activate => spirc.activate(),
       Self::Transfer(request) => spirc.transfer(request),
       Self::DirectLoad(uri, start_playing) => {
@@ -1004,6 +1006,14 @@ impl StreamingPlayer {
   /// Toggle shuffle mode via the underlying Spotify Connect session
   pub fn set_shuffle(&self, shuffle: bool) -> Result<()> {
     self.route_command(DeferredPlayerCommand::Shuffle(shuffle))
+  }
+
+  /// Enable or disable a private session on this Connect device via the
+  /// underlying Spotify Connect session. Runtime-only: a fresh connection
+  /// (e.g. after a reconnect) starts without it, so this is replayed from
+  /// the deferred queue the same way shuffle/repeat are.
+  pub fn set_private_session(&self, is_private: bool) -> Result<()> {
+    self.route_command(DeferredPlayerCommand::PrivateSession(is_private))
   }
 
   /// Set repeat mode via the underlying Spotify Connect session

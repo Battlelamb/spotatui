@@ -50,6 +50,7 @@ const item: NowPlaying = {
   is_playing: false,
   is_live: false,
   shuffle: false,
+  is_private_session: false,
   repeat: "off",
   context_uri: "spotify:album:21",
   context_name: null,

@@ -63,6 +63,7 @@ const item = (uri: string): NowPlaying => ({
   is_playing: true,
   is_live: false,
   shuffle: false,
+  is_private_session: false,
   repeat: "off",
   context_uri: null,
   context_name: null,

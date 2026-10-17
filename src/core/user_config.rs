@@ -489,6 +489,7 @@ pub struct KeyBindingsString {
   listening_party: Option<String>,
   like_track: Option<String>,
   generate_recap: Option<String>,
+  private_session: Option<String>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -550,6 +551,7 @@ pub struct KeyBindings {
   pub listening_party: Key,
   pub like_track: Key,
   pub generate_recap: Key,
+  pub private_session: Key,
 }
 
 #[derive(Default, Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1212,6 +1214,7 @@ impl UserConfig {
         listening_party: Key::Ctrl('p'),
         like_track: Key::Char('F'),
         generate_recap: Key::Char('R'),
+        private_session: Key::Alt('p'),
       },
       plugin_command_keys: HashMap::new(),
       behavior: BehaviorConfig {
@@ -1448,6 +1451,7 @@ impl UserConfig {
     to_keys!(listening_party);
     to_keys!(like_track);
     to_keys!(generate_recap);
+    to_keys!(private_session);
 
     Ok(())
   }
@@ -2173,6 +2177,7 @@ impl UserConfig {
       k.listening_party,
       k.like_track,
       k.generate_recap,
+      k.private_session,
     ]
   }
 
@@ -2528,6 +2533,7 @@ impl UserConfig {
       listening_party: Some(key_to_config_string(self.keys.listening_party)),
       like_track: Some(key_to_config_string(self.keys.like_track)),
       generate_recap: Some(key_to_config_string(self.keys.generate_recap)),
+      private_session: Some(key_to_config_string(self.keys.private_session)),
     };
 
     // Helper to build theme config from current values

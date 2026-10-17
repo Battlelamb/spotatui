@@ -198,6 +198,8 @@ const GUI_SETTINGS: &[(&str, &str, Option<&str>)] = &[
   ("behavior.streaming_bitrate", "streaming", None),
   ("behavior.streaming_audio_cache", "streaming", None),
   ("behavior.streaming_autoplay", "streaming", None),
+  #[cfg(feature = "streaming")]
+  ("behavior.private_session", "streaming", None),
   #[cfg(feature = "discord-rpc")]
   ("behavior.enable_discord_rpc", "integrations", None),
   ("behavior.enable_global_song_count", "integrations", None),
@@ -270,6 +272,8 @@ pub(crate) struct NowPlaying {
   context_name: Option<String>,
   /// The delivered Qobuz stream quality, such as `FLAC 24/96`; `null` for every other source.
   quality: Option<String>,
+  /// Spotify's private session: while `true`, native-streaming plays are excluded from "Recently played", the taste profile and followers' activity. Runtime-only - always `false` again after a restart.
+  is_private_session: bool,
 }
 
 #[derive(Serialize)]
@@ -1196,6 +1200,7 @@ fn playback(app: &App) -> PlaybackPayload {
       },
       context_name: context_name.clone(),
       quality: quality.clone(),
+      is_private_session: app.is_private_session(),
     }),
     volume: *volume,
     device: device.clone(),

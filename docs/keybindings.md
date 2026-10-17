@@ -50,6 +50,7 @@ key and its default from `UserConfig::new`. The five AI DJ keys live in the
 | Show help | `?` | `help` |
 | Toggle shuffle | `Ctrl-s` | `shuffle` |
 | Toggle repeat mode | `Ctrl-r` | `repeat` |
+| Toggle private session (needs Spotify) | `Alt-p` | `private_session` |
 | Search | `/` | `search` |
 | Confirm (not wired yet — rebinding it has no effect today) | `Enter` | `submit` |
 | Copy song URL | `c` | `copy_song_url` |

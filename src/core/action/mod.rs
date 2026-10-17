@@ -90,6 +90,12 @@ pub enum Action {
   /// this is the Web API path only; an ownership-aware absolute setter does
   /// not exist yet.
   SetRepeat(RepeatSetting),
+  /// Toggle Spotify's private session: while on, native-streaming plays are
+  /// excluded from "Recently played", the taste profile and followers'
+  /// activity. Runtime-only intent - never persisted, so a restart always
+  /// starts out of private session. A no-op on the Connect device unless
+  /// native streaming is active; the local intent flag still flips either way.
+  TogglePrivateSession,
   /// Play an explicit list of playable URIs, optionally from an offset into
   /// that list.
   PlayUris {

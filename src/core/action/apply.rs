@@ -65,6 +65,7 @@ impl App {
         };
         self.dispatch_spotify_fallback(IoEvent::Repeat(state));
       }
+      Action::TogglePrivateSession => self.toggle_private_session(),
       Action::PlayUris { uris, offset } => self.start_playback_uris(uris, offset),
       Action::PlayContext { uri, offset } => self.start_playback_context(uri, offset),
       Action::PlayTrackInContext { context, track } => {
