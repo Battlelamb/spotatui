@@ -63,6 +63,16 @@ screens more often and cost more CPU. Animation-heavy views keep their separate 
         .help("Forget the cached Spotify login and log in again"),
     )
     .arg(
+      Arg::new("daemon")
+        .long("daemon")
+        .action(clap::ArgAction::SetTrue)
+        .conflicts_with("play-file")
+        .help(
+          "Run without the terminal UI: a Spotify Connect device plus MPRIS and the control \
+socket, until SIGINT or SIGTERM. Log in with a normal launch first.",
+        ),
+    )
+    .arg(
       Arg::new("play-file")
         .long("play-file")
         .value_name("PATH")

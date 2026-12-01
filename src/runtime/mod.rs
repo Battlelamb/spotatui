@@ -237,6 +237,13 @@ async fn run_cli_inner() -> Result<()> {
     let m = matches.subcommand_matches(cmd).unwrap();
     cli::run_subcommand(boot, cmd, m).await?;
   // Launch the UI (async)
+  } else if matches.get_flag("daemon") {
+    #[cfg(all(feature = "tui", unix))]
+    startup::launch_daemon(boot).await?;
+    #[cfg(not(all(feature = "tui", unix)))]
+    return Err(anyhow!(
+      "--daemon needs a Unix build with the terminal frontend"
+    ));
   } else {
     #[cfg(feature = "tui")]
     startup::launch_ui(boot).await?;

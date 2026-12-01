@@ -17,8 +17,41 @@ Running `spotatui` with no subcommand starts the terminal UI. `spotatui --help` 
 | `--reconfigure-auth` | Forget the cached Spotify login and log in again |
 | `--completions <SHELL>` | Print shell completions: `bash`, `zsh`, `fish`, `powershell` or `elvish` |
 | `--play-file <PATH>` | Play a local audio file at startup (local-files builds) |
+| `--daemon` | Run without the terminal UI (Unix), see [Daemon mode](#daemon-mode) |
 | `--debug` | Verbose logging for a bug report, see [Logging](configuration.md#logging) |
 | `-U, --no-update` | Skip the auto-update check for this launch (self-update builds) |
+
+## Daemon mode
+
+`spotatui --daemon` runs everything but the terminal UI: spotatui's own
+Spotify Connect device, the alternative sources, MPRIS, the listening history
+and the [control socket](scripting.md#control-socket). It runs until `SIGINT`
+or `SIGTERM`, then saves the session like a normal quit. Drive it from the
+Spotify app on your phone, with media keys, or through the socket.
+
+Log in and pick your sources with a normal `spotatui` launch first: the daemon
+has no screen for the first-launch questions. One instance runs at a time, so
+quit the daemon before you open the terminal UI.
+
+A systemd user unit:
+
+```ini
+# ~/.config/systemd/user/spotatui.service
+[Unit]
+Description=spotatui daemon
+After=network-online.target sound.target
+
+[Service]
+ExecStart=%h/.local/bin/spotatui --daemon --no-update
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+```bash
+systemctl --user enable --now spotatui
+```
 
 ## Output format
 

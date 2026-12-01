@@ -1,0 +1,1 @@
+- **`spotatui --daemon`** (Unix): run the Spotify Connect device, MPRIS, the listening history and the control socket without the terminal UI, until `SIGINT` or `SIGTERM`. See [Daemon mode](docs/cli.md#daemon-mode) for a systemd unit.

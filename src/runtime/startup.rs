@@ -739,6 +739,60 @@ pub(super) async fn prepare_frontend(boot: Boot) -> FrontendHandles {
   }
 }
 
+/// Run the shared frontend runtime with no frontend: the Connect device, the
+/// OS integrations and the control socket tick until SIGINT or SIGTERM.
+#[cfg(all(feature = "tui", unix))]
+pub(super) async fn launch_daemon(boot: Boot) -> Result<()> {
+  use tokio::signal::unix::{signal, SignalKind};
+  info!("running as a daemon, without the terminal ui");
+  let FrontendHandles {
+    app,
+    user_config,
+    mpris,
+    discord,
+    history_collector,
+  } = prepare_frontend(boot).await;
+  if !user_config.behavior.enable_ipc_socket {
+    log::warn!("daemon: the control socket is off; only Connect and MPRIS can drive playback");
+  }
+  let mut driver = Driver::new(mpris, discord);
+  let tick_rate = std::time::Duration::from_millis(user_config.behavior.tick_rate_milliseconds);
+  let mut ticks = tokio::time::interval(tick_rate);
+  ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+  let mut terminate = signal(SignalKind::terminate())?;
+  let mut last_tick = std::time::Instant::now();
+  loop {
+    tokio::select! {
+      _ = ticks.tick() => {
+        let now = std::time::Instant::now();
+        let mut app = app.lock().await;
+        driver.tick(
+          &mut app,
+          now - last_tick,
+          crate::core::driver::TickEnv {
+            now,
+            #[cfg(any(feature = "audio-viz", feature = "audio-viz-cpal"))]
+            viz: None,
+            #[cfg(feature = "art-decode")]
+            cover_art_full_image_support: false,
+          },
+        );
+        last_tick = now;
+      }
+      _ = tokio::signal::ctrl_c() => break,
+      _ = terminate.recv() => break,
+    }
+  }
+  info!("daemon: shutting down");
+  app.lock().await.close_io_channel();
+  shutdown_frontend(&app, &mut driver, history_collector, |_| {}).await;
+  drop(driver);
+  #[cfg(feature = "mcp-server")]
+  crate::infra::mcp::clear_handshake();
+  crate::infra::ipc::remove_socket();
+  Ok(())
+}
+
 /// Launch the terminal UI on the shared frontend runtime.
 #[cfg(feature = "tui")]
 pub(super) async fn launch_ui(boot: Boot) -> Result<()> {
