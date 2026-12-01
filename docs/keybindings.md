@@ -110,6 +110,14 @@ its argument, Enter runs it, and Esc closes it. Commands:
 | `device NAME` | Play on the first device whose name starts with NAME |
 | `recap`, `help`, `quit` (`q`) | Recap, the key list, leave (asks first) |
 
+### Counts
+
+Type a number before a move, page, seek, volume, skip or queue-reorder key
+to repeat it, as in vim: `5j` moves five rows down, `3n` skips three tracks,
+`4>` seeks four steps. The playbar shows the count while you type it; any
+other key drops it. Settings, the help menu, the sort menu, the Listening
+Party, Friends and plugin screens keep their own digit keys.
+
 ### Find in list
 
 `\` opens find over the track list, album, queue or Recently Played you are

@@ -944,6 +944,11 @@ fn every_typed_message_fills_its_placeholders_and_preserves_all_arguments() {
       ["9103"]
     );
     check!(
+      "status_app.count_prefix",
+      strings.status.app.count_prefix(9104),
+      ["9104"]
+    );
+    check!(
       "status_app.find_no_match",
       strings.status.app.find_no_match("SENTINEL_QUERY_中"),
       ["SENTINEL_QUERY_中"]

@@ -1,0 +1,1 @@
+- **Vim-style counts**: a number before a move, page, seek, volume, skip or queue-reorder key repeats it (`5j`, `3n`, `4>`).

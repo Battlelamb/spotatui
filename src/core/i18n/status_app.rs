@@ -115,6 +115,7 @@ pub struct AppStatusStrings {
   pub clipboard_empty: &'static str,
   pub device_not_found: &'static str,
   pub find_no_match: &'static str,
+  pub count_prefix: &'static str,
   pub find_unsupported: &'static str,
   pub queued: &'static str,
   pub recap_browser_failed: &'static str,
@@ -265,6 +266,7 @@ pub const EN: AppStatusStrings = AppStatusStrings {
   clipboard_empty: "The clipboard holds no text",
   device_not_found: "No device named {name}",
   find_no_match: "No match for {query}",
+  count_prefix: "Count: {count}",
   find_unsupported: "Find works in track lists, album tracks, the queue and recently played",
   queued: "Queued: {name}",
   recap_browser_failed: "Recap saved at {path} (couldn't open browser)",
@@ -419,6 +421,7 @@ pub const ZH_HANS: AppStatusStrings = AppStatusStrings {
   clipboard_empty: "剪贴板中没有文本",
   device_not_found: "没有名为 {name} 的设备",
   find_no_match: "没有匹配 {query} 的结果",
+  count_prefix: "次数：{count}",
   find_unsupported: "查找仅适用于歌曲列表、专辑歌曲、队列和最近播放",
   queued: "已加入队列：{name}",
   recap_browser_failed: "回顾已保存至 {path}（无法打开浏览器）",
@@ -573,6 +576,7 @@ pub const ZH_HANT: AppStatusStrings = AppStatusStrings {
   clipboard_empty: "剪貼簿中沒有文字",
   device_not_found: "沒有名為 {name} 的裝置",
   find_no_match: "沒有符合 {query} 的結果",
+  count_prefix: "次數：{count}",
   find_unsupported: "尋找僅適用於歌曲清單、專輯歌曲、佇列和最近播放",
   queued: "已加入佇列：{name}",
   recap_browser_failed: "回顧已儲存至 {path}（無法開啟瀏覽器）",
@@ -696,6 +700,9 @@ impl AppStatusStrings {
   }
   pub fn queue_cleared(&self, count: usize) -> String {
     crate::core::i18n::format_template(self.queue_cleared, &[("count", &count.to_string())])
+  }
+  pub fn count_prefix(&self, count: u32) -> String {
+    crate::core::i18n::format_template(self.count_prefix, &[("count", &count.to_string())])
   }
   pub fn find_no_match(&self, query: &str) -> String {
     crate::core::i18n::format_template(self.find_no_match, &[("query", query)])

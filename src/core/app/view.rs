@@ -50,6 +50,8 @@ pub struct ViewState {
   pub find_origin: usize,
   /// Whether this find session moved the cursor yet.
   pub find_jumped: bool,
+  /// A vim-style count typed before a repeatable key (`5j`); 0 when none.
+  pub count_prefix: u32,
   /// Horizontal scroll offset for the input box, computed during rendering.
   pub input_scroll_offset: Cell<u16>,
 

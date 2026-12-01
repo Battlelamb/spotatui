@@ -90,7 +90,81 @@ fn should_route_friends_before_globals(key: Key, app: &App) -> bool {
     )
 }
 
+/// Upper bound for a typed count, so a stuck key cannot queue a million skips.
+const MAX_COUNT_PREFIX: u32 = 999;
+
+/// Route one key, first reading it as part of a vim-style count (`5j`, `3n`).
+/// A count repeats only the keys `count_repeatable` names; any other key
+/// drops it, as in vim.
 pub fn handle_app(key: Key, app: &mut App) {
+  if count_prefix_applies(key, app) {
+    if let Key::Char(digit @ '0'..='9') = key {
+      if digit != '0' || app.view.count_prefix > 0 {
+        let value = digit.to_digit(10).unwrap_or(0);
+        app.view.count_prefix = (app.view.count_prefix * 10 + value).min(MAX_COUNT_PREFIX);
+        let count = app.view.count_prefix;
+        app.set_status_message(app.strings().status.app.count_prefix(count), 3);
+        return;
+      }
+    }
+  }
+  let count = std::mem::take(&mut app.view.count_prefix);
+  if count > 1 && count_repeatable(key, app) {
+    for _ in 0..count {
+      handle_app_once(key, app);
+    }
+  } else {
+    handle_app_once(key, app);
+  }
+}
+
+/// Whether a digit here starts or extends a count instead of reaching a screen.
+fn count_prefix_applies(key: Key, app: &App) -> bool {
+  if app.plugin_popup.is_some()
+    || app.soloist_offer_shows()
+    || app.soloist_pairing_device().is_some()
+    || is_input_mode(app)
+    || should_route_friends_before_globals(key, app)
+  {
+    return false;
+  }
+  // Screens that read digits themselves, and any digit a binding claims.
+  let block = app.get_current_route().active_block;
+  if matches!(
+    block,
+    ActiveBlock::Settings
+      | ActiveBlock::Party
+      | ActiveBlock::HelpMenu
+      | ActiveBlock::SortMenu
+      | ActiveBlock::PluginScreen
+      | ActiveBlock::Friends
+  ) {
+    return false;
+  }
+  !app.user_config.named_action_keys().contains(&key)
+}
+
+/// The keys a count repeats: moves, pages, seeks, volume steps and skips.
+fn count_repeatable(key: Key, app: &App) -> bool {
+  let keys = &app.user_config.keys;
+  common_key_events::down_event(key, keys)
+    || common_key_events::up_event(key, keys)
+    || [
+      keys.next_page,
+      keys.previous_page,
+      keys.seek_forwards,
+      keys.seek_backwards,
+      keys.increase_volume,
+      keys.decrease_volume,
+      keys.next_track,
+      keys.previous_track,
+    ]
+    .contains(&key)
+    || (app.get_current_route().active_block == ActiveBlock::Queue
+      && matches!(key, Key::Char('J') | Key::Char('K')))
+}
+
+fn handle_app_once(key: Key, app: &mut App) {
   // Plugin popup is a modal: intercept all keys before anything else.
   if app.plugin_popup.is_some() {
     match key {
@@ -1721,4 +1795,49 @@ mod tests {
     assert_eq!(app.get_current_route().id, RouteId::Home);
     assert_eq!(app.get_current_route().active_block, ActiveBlock::Empty);
   }
+
+  #[test]
+  fn a_count_repeats_a_move_and_is_spent_by_it() {
+    let mut app = App::default();
+    app.set_track_table(
+      (0..10)
+        .map(|i| crate::core::plugin_api::TrackInfo::from(&full_track("0", &format!("T{i}"))))
+        .collect(),
+      TrackTableContext::SavedTracks,
+    );
+    app.set_current_route_state(Some(ActiveBlock::TrackTable), Some(ActiveBlock::TrackTable));
+
+    handle_app(Key::Char('1'), &mut app);
+    handle_app(Key::Char('0'), &mut app);
+    assert_eq!(app.view.count_prefix, 10);
+    assert_eq!(app.status_message(), Some("Count: 10"));
+    handle_app(Key::Char('3'), &mut app);
+    handle_app(Key::Char('j'), &mut app);
+    assert_eq!(app.view.track_table_index, 3, "103 moves wrap through 10 rows");
+    assert_eq!(app.view.count_prefix, 0);
+
+    handle_app(Key::Char('2'), &mut app);
+    handle_app(Key::Char('k'), &mut app);
+    assert_eq!(app.view.track_table_index, 1);
+  }
+
+  #[test]
+  fn a_leading_zero_and_a_non_repeatable_key_do_not_count() {
+    let mut app = App::default();
+    app.set_current_route_state(Some(ActiveBlock::TrackTable), Some(ActiveBlock::TrackTable));
+    handle_app(Key::Char('0'), &mut app);
+    assert_eq!(app.view.count_prefix, 0);
+    handle_app(Key::Char('4'), &mut app);
+    handle_app(Key::Char('?'), &mut app);
+    assert_eq!(app.view.count_prefix, 0, "the help key spends the count once");
+  }
+
+  #[test]
+  fn settings_keep_their_digits() {
+    let mut app = App::default();
+    app.set_current_route_state(Some(ActiveBlock::Settings), Some(ActiveBlock::Settings));
+    handle_app(Key::Char('5'), &mut app);
+    assert_eq!(app.view.count_prefix, 0);
+  }
 }
+

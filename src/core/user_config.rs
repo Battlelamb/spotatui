@@ -2457,7 +2457,7 @@ impl UserConfig {
     Ok(())
   }
 
-  fn named_action_keys(&self) -> Vec<Key> {
+  pub(crate) fn named_action_keys(&self) -> Vec<Key> {
     let k = &self.keys;
     vec![
       k.back,
