@@ -104,6 +104,10 @@ pub enum IoEvent {
   RemoveTrackFromPlaylistAtPosition(String, String, usize),
   /// Drop the Spotify session and the cached login (`:logout`).
   ForgetSpotifyLogin,
+  /// Token, the listen to submit to ListenBrainz.
+  ListenBrainzSubmit(String, crate::infra::listenbrainz::Listen),
+  /// Token, the track that started.
+  ListenBrainzPlayingNow(String, crate::infra::listenbrainz::Listen),
   /// Playlist id/URI, track URI at `from`, `from`, the position to insert before.
   MovePlaylistItem(String, String, usize, usize),
   GetUser,
@@ -579,6 +583,8 @@ impl Network {
         | IoEvent::CompleteSpotifyLogin
         | IoEvent::CancelSpotifyLogin(_)
         | IoEvent::FetchGlobalSongCount
+        | IoEvent::ListenBrainzSubmit(..)
+        | IoEvent::ListenBrainzPlayingNow(..)
         | IoEvent::IncrementGlobalSongCount
         | IoEvent::FetchAnnouncements
         | IoEvent::GetLyrics(..)
@@ -652,6 +658,8 @@ impl Network {
     matches!(
       io_event,
       IoEvent::FetchGlobalSongCount
+        | IoEvent::ListenBrainzSubmit(..)
+        | IoEvent::ListenBrainzPlayingNow(..)
         | IoEvent::IncrementGlobalSongCount
         | IoEvent::FetchAnnouncements
         | IoEvent::GetLyrics(..)
@@ -917,6 +925,12 @@ impl Network {
         if let (Some(pid), Some(tid)) = (ids::playlist_id(&playlist_id), ids::track_id(&track_id)) {
           self.add_track_to_playlist(pid, tid).await;
         }
+      }
+      IoEvent::ListenBrainzSubmit(token, listen) => {
+        crate::infra::listenbrainz::submit_listen(&token, listen).await;
+      }
+      IoEvent::ListenBrainzPlayingNow(token, listen) => {
+        crate::infra::listenbrainz::playing_now(&token, listen).await;
       }
       IoEvent::ForgetSpotifyLogin => {
         crate::core::auth::forget_spotify_login().await;

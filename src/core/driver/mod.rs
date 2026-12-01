@@ -20,6 +20,7 @@
 mod plan;
 mod play_count;
 mod presence;
+mod scrobble;
 #[cfg(any(feature = "audio-viz", feature = "audio-viz-cpal"))]
 mod viz_capture;
 
@@ -175,6 +176,7 @@ pub struct Driver {
   /// playback transition, a repeated track included.
   last_playback_mark: plan::PlaybackMark,
   play_counter: play_count::PlayCounter,
+  scrobbler: scrobble::Scrobbler,
   /// Cache key (URL / file URI) of the cover art last requested, so the
   /// per-tick cover-art evaluation dispatches a fetch only when the resolved
   /// art changes.
@@ -264,6 +266,7 @@ impl Driver {
       last_track_identity: None,
       last_playback_mark: plan::PlaybackMark::default(),
       play_counter: play_count::PlayCounter::default(),
+      scrobbler: scrobble::Scrobbler::default(),
       #[cfg(feature = "art-decode")]
       last_cover_art_key: None,
       last_session_save: None,
@@ -331,6 +334,7 @@ impl Driver {
       let snapshot = crate::infra::media_metadata::tracking_playback_snapshot(app);
 
       self.play_counter.tick(app, snapshot.as_ref());
+      self.scrobbler.tick(app, snapshot.as_ref(), elapsed);
 
       // Lyrics fire once per track (identity latch): their inputs — title,
       // artist, duration — ARE the identity, so they are correct at the

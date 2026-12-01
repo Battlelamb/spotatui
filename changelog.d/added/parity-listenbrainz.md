@@ -1,0 +1,1 @@
+- **ListenBrainz scrobbling**: set `behavior.listenbrainz_token` (or `SPOTATUI_LISTENBRAINZ_TOKEN`) and every source's tracks are sent as "playing now" and, after half the track or four minutes of play, as a listen.

@@ -11,6 +11,7 @@ pub mod dj;
 pub mod history;
 #[cfg(all(unix, any(feature = "tui", feature = "gui")))]
 pub mod ipc;
+pub mod listenbrainz;
 #[cfg(feature = "local-files")]
 pub mod local;
 #[cfg(any(feature = "mcp-server", feature = "gui"))]

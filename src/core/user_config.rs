@@ -813,6 +813,7 @@ pub struct BehaviorConfigString {
   pub disable_mouse_inputs: Option<bool>,
   pub enable_discord_rpc: Option<bool>,
   pub discord_rpc_client_id: Option<String>,
+  pub listenbrainz_token: Option<String>,
   pub enable_announcements: Option<bool>,
   pub enable_lyrics: Option<bool>,
   pub enable_ipc_socket: Option<bool>,
@@ -951,6 +952,8 @@ pub struct BehaviorConfig {
   pub disable_mouse_inputs: bool,
   pub enable_discord_rpc: bool,
   pub discord_rpc_client_id: Option<String>,
+  /// The ListenBrainz user token; `None` sends nothing. A secret: never log it.
+  pub listenbrainz_token: Option<String>,
   pub enable_announcements: bool,
   pub enable_lyrics: bool,
   pub enable_ipc_socket: bool,
@@ -1529,6 +1532,7 @@ impl UserConfig {
         disable_mouse_inputs: false,
         enable_discord_rpc: true,
         discord_rpc_client_id: None,
+        listenbrainz_token: None,
         enable_announcements: true,
         enable_lyrics: true,
         enable_ipc_socket: true,
@@ -2005,6 +2009,11 @@ impl UserConfig {
       } else {
         Some(trimmed.to_string())
       };
+    }
+
+    if let Some(token) = behavior_config.listenbrainz_token {
+      let trimmed = token.trim();
+      self.behavior.listenbrainz_token = (!trimmed.is_empty()).then(|| trimmed.to_string());
     }
 
     if let Some(visualizer_style) = behavior_config.visualizer_style {
@@ -2714,6 +2723,7 @@ impl UserConfig {
       disable_mouse_inputs: Some(self.behavior.disable_mouse_inputs),
       enable_discord_rpc: Some(self.behavior.enable_discord_rpc),
       discord_rpc_client_id: self.behavior.discord_rpc_client_id.clone(),
+      listenbrainz_token: self.behavior.listenbrainz_token.clone(),
       enable_announcements: Some(self.behavior.enable_announcements),
       enable_lyrics: Some(self.behavior.enable_lyrics),
       enable_ipc_socket: Some(self.behavior.enable_ipc_socket),
