@@ -1,0 +1,1 @@
+- **`spotatui search --json`** prints the results as a JSON array for `jq` and scripts.

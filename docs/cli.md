@@ -123,6 +123,7 @@ spotatui list --playlist-tracks "https://open.spotify.com/playlist/37i9dQZF1DXcB
 
 ```bash
 spotatui search "daft punk" --artists --limit 10
+spotatui play --uri "$(spotatui search "teardrop" --tracks --json | jq -r '.[0].uri')"
 ```
 
 | Flag | Purpose |
@@ -130,6 +131,7 @@ spotatui search "daft punk" --artists --limit 10
 | `<SEARCH>` | The query |
 | `-b, --albums` / `-a, --artists` / `-p, --playlists` / `-t, --tracks` / `-w, --shows` | What to search |
 | `--limit <1-10>` | Maximum results |
+| `--json` | Print the results as a JSON array instead of `--format` lines |
 
 ## `playlist` (alias `pl`)
 

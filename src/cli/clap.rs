@@ -584,6 +584,13 @@ specify it.",
         .default_value_if("shows", ArgPredicate::IsPresent, "%h - %a (%u)"),
     )
     .arg(
+      Arg::new("json")
+        .long("json")
+        .action(ArgAction::SetTrue)
+        .conflicts_with("format")
+        .help("Print the results as a JSON array, for jq and scripts"),
+    )
+    .arg(
       Arg::new("search")
         .required(true)
         .value_name("SEARCH")
@@ -683,6 +690,17 @@ mod playlist_tests {
       "add needs tracks"
     );
     assert!(command.try_get_matches_from(["playlist"]).is_err());
+  }
+
+  #[test]
+  fn search_takes_json_without_a_format_and_refuses_both() {
+    let matches = search_subcommand()
+      .try_get_matches_from(["search", "daft punk", "--tracks", "--json"])
+      .expect("json parses next to the default format");
+    assert!(matches.get_flag("json"));
+    assert!(search_subcommand()
+      .try_get_matches_from(["search", "x", "--tracks", "--json", "--format", "%t"])
+      .is_err());
   }
 }
 

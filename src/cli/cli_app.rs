@@ -667,6 +667,34 @@ impl CliApp {
   }
 
   // spotatui search SEARCH ...
+  /// `search --json`: the results of one kind as a JSON array.
+  pub async fn query_json(&mut self, search: String, item: Type) -> Result<String> {
+    self
+      .net
+      .handle_network_event(IoEvent::GetSearchResults(search, None))
+      .await;
+    let app = self.net.app.lock().await;
+    let results = app.search_results();
+    let value = match item {
+      Type::Playlist => serde_json::to_value(results.playlists.as_ref().map(|r| &r.items))?,
+      Type::Track => serde_json::to_value(results.tracks.as_ref().map(|r| &r.items))?,
+      Type::Artist => serde_json::to_value(results.artists.as_ref().map(|r| &r.items))?,
+      Type::Show => serde_json::to_value(results.shows.as_ref().map(|r| &r.items))?,
+      Type::Album => serde_json::to_value(results.albums.as_ref().map(|r| &r.items))?,
+      _ => return Err(anyhow!("nothing to search")),
+    };
+    let value = if value.is_null() {
+      serde_json::Value::Array(Vec::new())
+    } else {
+      value
+    };
+    let api_error = app.api_error().to_owned();
+    if !api_error.is_empty() {
+      return Err(anyhow!(api_error));
+    }
+    Ok(serde_json::to_string_pretty(&value)?)
+  }
+
   pub async fn query(&mut self, search: String, format: String, item: Type) -> String {
     self
       .net

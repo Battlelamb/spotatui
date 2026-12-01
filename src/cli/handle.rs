@@ -211,6 +211,10 @@ pub async fn handle_matches(
       }
 
       let category = Type::search_from_matches(matches);
+      if matches.get_flag("json") {
+        let search = matches.get_one::<String>("search").unwrap().to_string();
+        return cli.query_json(search, category).await;
+      }
       Ok(
         cli
           .query(
