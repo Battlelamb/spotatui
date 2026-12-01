@@ -155,6 +155,7 @@ mod welcome;
 mod test_support;
 
 pub use audio_analysis::*;
+#[cfg_attr(not(feature = "tui"), allow(unused_imports))]
 pub use command::*;
 pub use discover::*;
 pub use display_revisions::*;

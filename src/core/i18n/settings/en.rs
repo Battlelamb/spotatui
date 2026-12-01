@@ -100,6 +100,8 @@ pub const EN: SettingsStrings = SettingsStrings {
   behavior_enable_announcements_description: "Show one-time announcements from remote JSON feed",
   behavior_enable_lyrics_name: "Lyrics",
   behavior_enable_lyrics_description: "Look up lyrics for each track: the title, artist and length go to LRCLIB, or to Spotify for Spotify tracks",
+  behavior_enable_notifications_name: "Desktop Notifications",
+  behavior_enable_notifications_description: "Show a desktop notification with the title, artists and album when the track changes (notify-send on Linux, Notification Center on macOS)",
   behavior_enable_monthly_recap_prompt_name: "Monthly Recap Prompt",
   behavior_enable_monthly_recap_prompt_description: "Show a popup once a month when your listening recap is ready",
   behavior_pin_community_playlist_name: "Community Playlist Pin",

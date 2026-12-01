@@ -166,6 +166,8 @@ pub struct Driver {
   #[cfg(all(feature = "mpris", target_os = "linux"))]
   mpris_state: presence::MprisState,
   window_title: presence::WindowTitleState,
+  /// Whether any track played yet, so the restored one is not notified.
+  seen_a_track: bool,
   /// Last track the shared detector fired lyrics for, so the lookup re-fires
   /// only on an actual track change rather than every tick.
   last_track_identity: Option<TrackIdentity>,
@@ -258,6 +260,7 @@ impl Driver {
       #[cfg(all(feature = "mpris", target_os = "linux"))]
       mpris_state: presence::MprisState::default(),
       window_title: presence::WindowTitleState::default(),
+      seen_a_track: false,
       last_track_identity: None,
       last_playback_mark: plan::PlaybackMark::default(),
       play_counter: play_count::PlayCounter::default(),
@@ -335,6 +338,13 @@ impl Driver {
       let identity = snapshot.as_ref().map(track_identity);
       if identity != self.last_track_identity {
         self.last_track_identity = identity;
+        if let Some(snapshot) = snapshot.as_ref() {
+          // The first track is the session restored at launch, not a change.
+          if app.user_config.behavior.enable_notifications && self.seen_a_track {
+            crate::infra::notify::track_changed(snapshot);
+          }
+          self.seen_a_track = true;
+        }
         app.view.lyrics_view.reset();
         match snapshot.as_ref() {
           Some(snapshot) => {

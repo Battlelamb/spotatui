@@ -1,0 +1,1 @@
+- **Desktop notifications on a track change**: set `behavior.enable_notifications: true` (or turn on Settings → Desktop Notifications). Linux and the BSDs use `notify-send`, macOS Notification Center; no new dependency.

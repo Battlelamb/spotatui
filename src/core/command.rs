@@ -274,6 +274,7 @@ fn parse_volume(arg: &str) -> Option<Command> {
 /// Tab completion: the verb, or the argument of `focus`, `source`, `repeat`,
 /// `shuffle` or `device`. `devices` are the known device names. Returns the
 /// completed line, or the line unchanged when the prefix is ambiguous.
+#[cfg_attr(not(feature = "tui"), allow(dead_code))]
 pub fn complete_command(input: &str, devices: &[String]) -> String {
   let text = input.trim_start_matches(':');
   let Some((verb, arg)) = text.split_once(' ') else {
@@ -293,6 +294,7 @@ pub fn complete_command(input: &str, devices: &[String]) -> String {
 }
 
 /// The longest common completion of `prefix` among `candidates`, when it adds anything.
+#[cfg_attr(not(feature = "tui"), allow(dead_code))]
 fn complete_word(prefix: &str, candidates: &[&str]) -> Option<String> {
   let lower = prefix.to_lowercase();
   let matches: Vec<&str> = candidates

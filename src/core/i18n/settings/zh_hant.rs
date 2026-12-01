@@ -89,6 +89,8 @@ pub const ZH_HANT: SettingsStrings = SettingsStrings {
   behavior_enable_announcements_description: "顯示遠端 JSON 訂閱來源中的一次性公告",
   behavior_enable_lyrics_name: "歌詞",
   behavior_enable_lyrics_description: "查詢每首曲目的歌詞：將標題、藝人和長度傳送到 LRCLIB；Spotify 曲目則傳送到 Spotify",
+  behavior_enable_notifications_name: "桌面通知",
+  behavior_enable_notifications_description: "切換歌曲時顯示包含標題、藝人和專輯的桌面通知（Linux 使用 notify-send，macOS 使用通知中心）",
   behavior_enable_monthly_recap_prompt_name: "每月回顧提示",
   behavior_enable_monthly_recap_prompt_description: "每月聆聽回顧產生後顯示一次彈出視窗",
   behavior_pin_community_playlist_name: "置頂社群播放清單",
