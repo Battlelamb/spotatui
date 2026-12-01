@@ -9,7 +9,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// The title and body a track change shows.
 pub fn notification_text(snapshot: &PlaybackSnapshot) -> (String, String) {
   let title = snapshot.metadata.title.trim().to_string();
-  let artists = snapshot.primary_artist();
+  let artists = snapshot
+    .metadata
+    .artists
+    .iter()
+    .map(|artist| artist.trim())
+    .collect::<Vec<_>>()
+    .join(", ");
   let body = match (artists.trim(), snapshot.metadata.album.trim()) {
     ("", "") => String::new(),
     (artists, "") => artists.to_string(),

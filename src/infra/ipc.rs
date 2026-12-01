@@ -37,7 +37,8 @@ pub fn status_json(snapshot: Option<&PlaybackSnapshot>, volume: u32) -> Value {
     Some(snapshot) => json!({
       "state": if snapshot.is_playing { "playing" } else { "paused" },
       "title": snapshot.metadata.title,
-      "artists": snapshot.metadata.artists,
+      // Some catalog credits carry stray whitespace (a trailing tab).
+      "artists": snapshot.metadata.artists.iter().map(|artist| artist.trim()).collect::<Vec<_>>(),
       "album": snapshot.metadata.album,
       "uri": snapshot.item_uri,
       "duration_ms": snapshot.metadata.duration_ms,
@@ -242,6 +243,12 @@ mod tests {
     );
     assert_eq!(before["state"], "playing");
     assert_eq!(before["uri"], "spotify:track:x");
+    let mut tabbed = snapshot.clone();
+    tabbed.metadata.artists = vec!["Corrosion Of Conformity\t".into()];
+    assert_eq!(
+      status_json(Some(&tabbed), 50)["artists"][0],
+      "Corrosion Of Conformity"
+    );
   }
 
   #[tokio::test]

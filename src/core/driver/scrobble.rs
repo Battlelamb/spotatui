@@ -34,7 +34,13 @@ fn listen_of(snapshot: &PlaybackSnapshot, listened_at: Option<i64>) -> Listen {
     .and_then(|uri| uri.strip_prefix("spotify:track:"))
     .map(|id| format!("https://open.spotify.com/track/{id}"));
   Listen {
-    artist: snapshot.metadata.artists.join(", "),
+    artist: snapshot
+      .metadata
+      .artists
+      .iter()
+      .map(|artist| artist.trim())
+      .collect::<Vec<_>>()
+      .join(", "),
     track: snapshot.metadata.title.clone(),
     release: Some(snapshot.metadata.album.clone()),
     duration_ms: snapshot.metadata.duration_ms,
