@@ -377,6 +377,11 @@ impl App {
             self.user_config.behavior.enable_lyrics = *v;
           }
         }
+        "behavior.enable_ipc_socket" => {
+          if let SettingValue::Bool(v) = &setting.value {
+            self.user_config.behavior.enable_ipc_socket = *v;
+          }
+        }
         "behavior.enable_notifications" => {
           if let SettingValue::Bool(v) = &setting.value {
             self.user_config.behavior.enable_notifications = *v;

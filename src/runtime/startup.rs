@@ -244,6 +244,15 @@ pub(super) async fn prepare_frontend(boot: Boot) -> FrontendHandles {
     retry_unmatched: false,
   });
 
+  // The status and control socket (ncspot's IPC), on by default.
+  #[cfg(unix)]
+  if app.lock().await.user_config.behavior.enable_ipc_socket {
+    match crate::infra::ipc::spawn(Arc::clone(&app)) {
+      Ok(path) => log::info!("ipc: listening on {}", path.display()),
+      Err(error) => log::warn!("ipc: could not start the control socket: {error:#}"),
+    }
+  }
+
   // Opt-in MCP control socket. Nothing listens unless the user asked for it;
   // a bind failure is reported and shrugged off rather than blocking startup,
   // since the player is perfectly usable without it.
@@ -765,6 +774,8 @@ pub(super) async fn launch_ui(boot: Boot) -> Result<()> {
   // one.
   #[cfg(feature = "mcp-server")]
   crate::infra::mcp::clear_handshake();
+  #[cfg(unix)]
+  crate::infra::ipc::remove_socket();
   if ui_result.is_err() {
     let mut app = app.lock().await;
     app.flush_state_save(true);

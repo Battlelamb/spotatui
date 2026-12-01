@@ -815,6 +815,7 @@ pub struct BehaviorConfigString {
   pub discord_rpc_client_id: Option<String>,
   pub enable_announcements: Option<bool>,
   pub enable_lyrics: Option<bool>,
+  pub enable_ipc_socket: Option<bool>,
   pub enable_notifications: Option<bool>,
   pub announcement_feed_url: Option<String>,
   pub enable_monthly_recap_prompt: Option<bool>,
@@ -952,6 +953,7 @@ pub struct BehaviorConfig {
   pub discord_rpc_client_id: Option<String>,
   pub enable_announcements: bool,
   pub enable_lyrics: bool,
+  pub enable_ipc_socket: bool,
   pub enable_notifications: bool,
   pub announcement_feed_url: Option<String>,
   pub enable_monthly_recap_prompt: bool,
@@ -1529,6 +1531,7 @@ impl UserConfig {
         discord_rpc_client_id: None,
         enable_announcements: true,
         enable_lyrics: true,
+        enable_ipc_socket: true,
         enable_notifications: false,
         announcement_feed_url: None,
         enable_monthly_recap_prompt: true,
@@ -1963,6 +1966,10 @@ impl UserConfig {
 
     if let Some(enable_lyrics) = behavior_config.enable_lyrics {
       self.behavior.enable_lyrics = enable_lyrics;
+    }
+
+    if let Some(enable_ipc_socket) = behavior_config.enable_ipc_socket {
+      self.behavior.enable_ipc_socket = enable_ipc_socket;
     }
 
     if let Some(enable_notifications) = behavior_config.enable_notifications {
@@ -2709,6 +2716,7 @@ impl UserConfig {
       discord_rpc_client_id: self.behavior.discord_rpc_client_id.clone(),
       enable_announcements: Some(self.behavior.enable_announcements),
       enable_lyrics: Some(self.behavior.enable_lyrics),
+      enable_ipc_socket: Some(self.behavior.enable_ipc_socket),
       enable_notifications: Some(self.behavior.enable_notifications),
       announcement_feed_url: self.behavior.announcement_feed_url.clone(),
       enable_monthly_recap_prompt: Some(self.behavior.enable_monthly_recap_prompt),

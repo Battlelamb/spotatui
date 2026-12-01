@@ -100,6 +100,8 @@ pub const EN: SettingsStrings = SettingsStrings {
   behavior_enable_announcements_description: "Show one-time announcements from remote JSON feed",
   behavior_enable_lyrics_name: "Lyrics",
   behavior_enable_lyrics_description: "Look up lyrics for each track: the title, artist and length go to LRCLIB, or to Spotify for Spotify tracks",
+  behavior_enable_ipc_socket_name: "Control Socket",
+  behavior_enable_ipc_socket_description: "Listen on a private Unix socket ($XDG_RUNTIME_DIR/spotatui/spotatui.sock) that streams the playback status as JSON and takes command-line commands; read at launch",
   behavior_enable_notifications_name: "Desktop Notifications",
   behavior_enable_notifications_description: "Show a desktop notification with the title, artists and album when the track changes (notify-send on Linux, Notification Center on macOS)",
   behavior_enable_monthly_recap_prompt_name: "Monthly Recap Prompt",

@@ -109,6 +109,8 @@ pub struct SettingsStrings {
   pub behavior_enable_announcements_description: &'static str,
   pub behavior_enable_lyrics_name: &'static str,
   pub behavior_enable_lyrics_description: &'static str,
+  pub behavior_enable_ipc_socket_name: &'static str,
+  pub behavior_enable_ipc_socket_description: &'static str,
   pub behavior_enable_notifications_name: &'static str,
   pub behavior_enable_notifications_description: &'static str,
   pub behavior_enable_monthly_recap_prompt_name: &'static str,
@@ -614,6 +616,10 @@ impl SettingsStrings {
       "behavior.enable_lyrics" => (
         self.behavior_enable_lyrics_name,
         self.behavior_enable_lyrics_description,
+      ),
+      "behavior.enable_ipc_socket" => (
+        self.behavior_enable_ipc_socket_name,
+        self.behavior_enable_ipc_socket_description,
       ),
       "behavior.enable_notifications" => (
         self.behavior_enable_notifications_name,

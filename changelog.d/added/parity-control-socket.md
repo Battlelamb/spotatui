@@ -1,0 +1,1 @@
+- **A control socket for status bars and scripts** (Unix): the running app streams its playback status as JSON lines on a private socket and takes command-line commands (`toggle`, `seek +10`, `volume 40`, …). See [Control socket](docs/scripting.md#control-socket).

@@ -89,6 +89,8 @@ pub const ZH_HANS: SettingsStrings = SettingsStrings {
   behavior_enable_announcements_description: "显示远程 JSON 订阅源中的一次性公告",
   behavior_enable_lyrics_name: "歌词",
   behavior_enable_lyrics_description: "查找每首曲目的歌词：将标题、艺人和时长发送到 LRCLIB；Spotify 曲目则发送到 Spotify",
+  behavior_enable_ipc_socket_name: "控制套接字",
+  behavior_enable_ipc_socket_description: "在私有 Unix 套接字（$XDG_RUNTIME_DIR/spotatui/spotatui.sock）上以 JSON 输出播放状态并接受命令行命令；启动时读取",
   behavior_enable_notifications_name: "桌面通知",
   behavior_enable_notifications_description: "切换歌曲时显示包含标题、艺人和专辑的桌面通知（Linux 使用 notify-send，macOS 使用通知中心）",
   behavior_enable_monthly_recap_prompt_name: "月度回顾提示",

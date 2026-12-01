@@ -9,6 +9,8 @@ pub mod dj;
 // leg lints this module in full.
 #[cfg_attr(not(feature = "tui"), allow(dead_code))]
 pub mod history;
+#[cfg(all(unix, any(feature = "tui", feature = "gui")))]
+pub mod ipc;
 #[cfg(feature = "local-files")]
 pub mod local;
 #[cfg(any(feature = "mcp-server", feature = "gui"))]

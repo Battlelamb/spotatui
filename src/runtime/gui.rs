@@ -283,6 +283,8 @@ async fn launch_gui(host: Option<GuiHost>) -> Result<()> {
   drop(driver);
   #[cfg(feature = "mcp-server")]
   crate::infra::mcp::clear_handshake();
+  #[cfg(unix)]
+  crate::infra::ipc::remove_socket();
   Ok(())
 }
 

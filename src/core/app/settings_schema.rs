@@ -767,6 +767,12 @@ impl App {
         value: SettingValue::Bool(self.user_config.behavior.enable_lyrics),
       },
       SettingItem {
+        id: "behavior.enable_ipc_socket".to_string(),
+        name: strings.behavior_enable_ipc_socket_name.to_string(),
+        description: strings.behavior_enable_ipc_socket_description.to_string(),
+        value: SettingValue::Bool(self.user_config.behavior.enable_ipc_socket),
+      },
+      SettingItem {
         id: "behavior.enable_notifications".to_string(),
         name: strings.behavior_enable_notifications_name.to_string(),
         description: strings

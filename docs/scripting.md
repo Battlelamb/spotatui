@@ -721,3 +721,32 @@ spotatui.on("start", function()
   spotatui.log("plugins loaded, api version " .. spotatui.api_version)
 end)
 ```
+
+## Control socket
+
+On Linux, macOS and the BSDs the running app listens on a Unix socket for
+status bars, scripts and remote control, like ncspot's IPC. It sits at
+`$XDG_RUNTIME_DIR/spotatui/spotatui.sock`, or `spotatui.sock` in the state
+directory when `XDG_RUNTIME_DIR` is unset. The directory is owner-only and the
+socket mode is `0600`, so only your user can connect. Turn it off with
+`behavior.enable_ipc_socket: false`.
+
+A client reads one JSON line on connect and another each time the playback
+changes (the position alone does not count):
+
+```json
+{"state":"playing","title":"Teardrop","artists":["Massive Attack"],"album":"Mezzanine","uri":"spotify:track:…","duration_ms":330000,"progress_ms":12000,"volume":60,"shuffle":false,"repeat":"off","live":false}
+```
+
+Nothing playing reads as `{"state":"stopped","volume":60}`. Write one command
+per line in the [command line](keybindings.md#command-line) syntax (`toggle`,
+`next`, `seek +10`, `volume 40`, `sleep 30`, `open spotify:album:…`) or
+`status`; each gets a one-line JSON reply. `quit`, `help`, `logs` and `logout`
+stay with the keyboard and are refused.
+
+```bash
+sock="${XDG_RUNTIME_DIR}/spotatui/spotatui.sock"
+echo toggle | socat - "UNIX-CONNECT:$sock"                       # play or pause
+socat -u "UNIX-CONNECT:$sock" - | jq -r '"\(.title) - \(.artists[0])"'  # now playing, live
+```
+
