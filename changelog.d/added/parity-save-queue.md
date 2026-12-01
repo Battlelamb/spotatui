@@ -1,0 +1,1 @@
+- **Save the queue as a playlist**: `S` on the Queue screen (or `:savequeue NAME`) creates a Spotify playlist from the playing queue item and the queue; tracks from other sources are counted and left out.

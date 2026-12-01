@@ -24,6 +24,8 @@ pub fn handler(key: Key, app: &mut App) {
       app.view.queue_selected_index = row_count(app) - 1;
     }
     k if k == app.user_config.keys.remove_from_queue => remove_selected(app),
+    // Shift+S saves the queue as a playlist: the command line asks for the name.
+    Key::Char('S') => super::input::open_command_line_with(app, "savequeue "),
     // Shift+X empties the queue, the plural of the remove key's default `x`.
     Key::Char('X') => {
       app.apply(Action::ClearQueue);

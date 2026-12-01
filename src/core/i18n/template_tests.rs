@@ -949,6 +949,11 @@ fn every_typed_message_fills_its_placeholders_and_preserves_all_arguments() {
       ["SENTINEL_NAME_中"]
     );
     check!(
+      "status_app.save_queue_skipped",
+      strings.status.app.save_queue_skipped(9105),
+      ["9105"]
+    );
+    check!(
       "status_app.count_prefix",
       strings.status.app.count_prefix(9104),
       ["9104"]

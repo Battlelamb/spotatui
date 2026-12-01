@@ -698,6 +698,7 @@ pub fn help_entries_for(strings: &crate::core::i18n::Strings) -> Vec<HelpEntry> 
       help.context_playlist_tracks,
     )
     .needs(PLAYLIST_WRITE),
+    row(help.queue_save, Literal("S"), help.context_queue).needs(SESSION),
   ]
 }
 
@@ -1162,6 +1163,14 @@ mod tests {
         ),
         PLAYLIST_WRITE,
       ),
+      (
+        row(
+          "Save the queue as a new Spotify playlist",
+          "S".into(),
+          "Queue",
+        ),
+        SESSION,
+      ),
     ]
   }
 
@@ -1264,7 +1273,7 @@ mod tests {
       for (row, needs) in &parity_rows {
         let mut row = row.clone();
         // A fixed-key row hides when unmet, like `help_rows` does.
-        let fixed = ["^", "X", "J / K"].contains(&row[1].as_str());
+        let fixed = ["^", "X", "J / K", "S"].contains(&row[1].as_str());
         if fixed && !app.availability(*needs).is_available() {
           continue;
         }

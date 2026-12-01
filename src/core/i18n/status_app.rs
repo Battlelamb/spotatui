@@ -119,6 +119,8 @@ pub struct AppStatusStrings {
   pub link_copied: &'static str,
   pub move_needs_playlist_order: &'static str,
   pub move_at_edge: &'static str,
+  pub save_queue_empty: &'static str,
+  pub save_queue_skipped: &'static str,
   pub find_unsupported: &'static str,
   pub queued: &'static str,
   pub recap_browser_failed: &'static str,
@@ -273,6 +275,8 @@ pub const EN: AppStatusStrings = AppStatusStrings {
   link_copied: "Link copied",
   move_needs_playlist_order: "Clear the filter and sort by the playlist order to move tracks",
   move_at_edge: "The track cannot move further",
+  save_queue_empty: "The queue holds no Spotify tracks to save",
+  save_queue_skipped: "{count} track(s) from other sources were left out",
   find_unsupported: "Find works in track lists, album tracks, the queue and recently played",
   queued: "Queued: {name}",
   recap_browser_failed: "Recap saved at {path} (couldn't open browser)",
@@ -431,6 +435,8 @@ pub const ZH_HANS: AppStatusStrings = AppStatusStrings {
   link_copied: "链接已复制",
   move_needs_playlist_order: "清除筛选并按播放列表顺序排序后才能移动歌曲",
   move_at_edge: "歌曲无法再移动",
+  save_queue_empty: "队列中没有可保存的 Spotify 歌曲",
+  save_queue_skipped: "已略过 {count} 首其他来源的歌曲",
   find_unsupported: "查找仅适用于歌曲列表、专辑歌曲、队列和最近播放",
   queued: "已加入队列：{name}",
   recap_browser_failed: "回顾已保存至 {path}（无法打开浏览器）",
@@ -589,6 +595,8 @@ pub const ZH_HANT: AppStatusStrings = AppStatusStrings {
   link_copied: "連結已複製",
   move_needs_playlist_order: "清除篩選並按播放清單順序排序後才能移動歌曲",
   move_at_edge: "歌曲無法再移動",
+  save_queue_empty: "佇列中沒有可儲存的 Spotify 歌曲",
+  save_queue_skipped: "已略過 {count} 首其他來源的歌曲",
   find_unsupported: "尋找僅適用於歌曲清單、專輯歌曲、佇列和最近播放",
   queued: "已加入佇列：{name}",
   recap_browser_failed: "回顧已儲存至 {path}（無法開啟瀏覽器）",
@@ -712,6 +720,9 @@ impl AppStatusStrings {
   }
   pub fn queue_cleared(&self, count: usize) -> String {
     crate::core::i18n::format_template(self.queue_cleared, &[("count", &count.to_string())])
+  }
+  pub fn save_queue_skipped(&self, count: usize) -> String {
+    crate::core::i18n::format_template(self.save_queue_skipped, &[("count", &count.to_string())])
   }
   pub fn count_prefix(&self, count: u32) -> String {
     crate::core::i18n::format_template(self.count_prefix, &[("count", &count.to_string())])

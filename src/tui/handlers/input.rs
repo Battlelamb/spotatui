@@ -273,13 +273,18 @@ pub(super) fn open_find(app: &mut App) {
 
 /// Open the `:` command line over the current block; Esc or Enter returns there.
 pub(super) fn open_command_line(app: &mut App) {
+  open_command_line_with(app, "");
+}
+
+/// The command line with `text` already typed, the cursor at its end.
+pub(super) fn open_command_line_with(app: &mut App, text: &str) {
   if app.get_current_route().id == RouteId::Error {
     app.clear_api_error();
   }
   let route = app.get_current_route();
   app.view.input_return = Some((route.active_block, route.hovered_block));
   app.view.input_context = InputContext::Command;
-  set_input(app, "");
+  set_input(app, text);
   app.set_current_route_state(Some(ActiveBlock::Input), Some(ActiveBlock::Input));
 }
 

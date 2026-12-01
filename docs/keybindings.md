@@ -103,6 +103,7 @@ its argument, Enter runs it, and Esc closes it. Commands:
 | `shuffle [on\|off]`, `repeat [off\|context\|track]` (`loop`) | Modes; no argument toggles or cycles |
 | `like` (`save`) | Save or unsave the playing item |
 | `queue`, `clear` | Open or clear the queue |
+| `savequeue NAME` | Save the playing queue item and the queue as a new Spotify playlist (`S` on the Queue screen) |
 | `search TEXT` | Search the active source |
 | `open LINK` | Open a Spotify link or URI |
 | `sleep 30`, `sleep off`, `sleep` | Set, cancel or cycle the sleep timer |
@@ -181,7 +182,8 @@ A few keys in the help menu are fixed and have no config name: the sort menu
 (`,`), the visualizer style picker (`V`), list jumps `H` / `M` / `L`, the
 layout keys (`{` / `}`, `(` / `)`, `|`), `s` (save the selected track),
 `w` (add a track to a playlist), `^` (seek to the start of the track) and
-`X` on the Queue screen (clear the whole queue), and `J` / `K` in a playlist
+`X` on the Queue screen (clear the whole queue), `S` there (save the queue as
+a playlist), and `J` / `K` in a playlist
 (move the hovered track down or up). They cannot be rebound from
 `config.yml`.
 

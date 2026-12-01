@@ -17,6 +17,8 @@ pub enum Command {
   Search(String),
   /// Transfer playback to the first device whose name starts with this text.
   Device(String),
+  /// Save the playing queue item and the queue as a new Spotify playlist.
+  SaveQueue(String),
   /// Frontend-owned: open the help screen.
   Help,
   /// Frontend-owned: leave the app.
@@ -39,6 +41,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
   ("like", "save or unsave the playing item"),
   ("queue", "open the queue"),
   ("clear", "clear the queue"),
+  (
+    "savequeue",
+    "savequeue NAME: save the queue as a new Spotify playlist",
+  ),
   ("search", "search TEXT"),
   ("open", "open a Spotify link or URI"),
   ("sleep", "sleep MINUTES | off"),
@@ -166,6 +172,7 @@ pub fn parse_command(input: &str) -> Result<Command, String> {
       arg.to_string(),
     )))),
     "device" if !arg.is_empty() => Ok(Command::Device(arg.to_string())),
+    "savequeue" if !arg.is_empty() => Ok(Command::SaveQueue(arg.to_string())),
     "sleep" => match arg.to_lowercase().as_str() {
       "" => Ok(Command::Apply(Box::new(Action::CycleSleepTimer))),
       "off" | "0" | "cancel" => Ok(Command::Apply(Box::new(Action::SetSleepTimer(None)))),
@@ -415,6 +422,11 @@ mod tests {
       Ok(Command::Search("daft punk".into()))
     );
     assert!(parse_command("search").is_err());
+    assert_eq!(
+      parse_command("savequeue Road trip"),
+      Ok(Command::SaveQueue("Road trip".into()))
+    );
+    assert!(parse_command("savequeue").is_err());
   }
 
   #[test]
