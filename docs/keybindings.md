@@ -181,7 +181,8 @@ A few keys in the help menu are fixed and have no config name: the sort menu
 (`,`), the visualizer style picker (`V`), list jumps `H` / `M` / `L`, the
 layout keys (`{` / `}`, `(` / `)`, `|`), `s` (save the selected track),
 `w` (add a track to a playlist), `^` (seek to the start of the track) and
-`X` on the Queue screen (clear the whole queue). They cannot be rebound from
+`X` on the Queue screen (clear the whole queue), and `J` / `K` in a playlist
+(move the hovered track down or up). They cannot be rebound from
 `config.yml`.
 
 ## Customizing Keybindings

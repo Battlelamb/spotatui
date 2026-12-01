@@ -136,6 +136,12 @@ impl App {
       Action::AddTrackToPlaylist { playlist, track } => {
         self.add_track_to_playlist(playlist, track);
       }
+      Action::MovePlaylistTrack {
+        playlist,
+        track,
+        from,
+        before,
+      } => self.dispatch(IoEvent::MovePlaylistItem(playlist, track, from, before)),
       Action::RemoveTrackFromPlaylist {
         playlist,
         track,

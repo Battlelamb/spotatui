@@ -487,6 +487,46 @@ impl App {
     );
   }
 
+  /// The move of the hovered playlist row one place up (`up`) or down, or
+  /// why there is none. Parks the cursor on the row's new place. Only an
+  /// unfiltered table in the playlist's own order maps rows to positions.
+  /// Returns (playlist id, track URI, from, insert before).
+  pub fn playlist_track_move(
+    &mut self,
+    up: bool,
+  ) -> Result<(String, String, usize, usize), &'static str> {
+    let strings = self.strings().status.app;
+    let (playlist, _) = self
+      .current_playlist_removal_target()
+      .ok_or(strings.remove_requires_playlist)?;
+    if self.is_playlist_track_filter_active()
+      || self.sort_state(SortContext::PlaylistTracks).field != SortField::Default
+    {
+      return Err(strings.move_needs_playlist_order);
+    }
+    let row = self.view.track_table_index;
+    let target_row = if up {
+      row.checked_sub(1).ok_or(strings.move_at_edge)?
+    } else {
+      row + 1
+    };
+    let positions = self
+      .playlist_track_positions
+      .as_ref()
+      .ok_or(strings.remove_position_unknown)?;
+    let from = *positions.get(row).ok_or(strings.remove_position_unknown)?;
+    let target = *positions.get(target_row).ok_or(strings.move_at_edge)?;
+    let track = self
+      .track_table
+      .tracks
+      .get(row)
+      .and_then(|track| track.uri.clone())
+      .ok_or(strings.track_cannot_edit)?;
+    let before = if up { target } else { target + 1 };
+    self.select_row_when_next_page_lands(target_row);
+    Ok((playlist, track, from, before))
+  }
+
   /// The active playlist's (base62 id, name) pair for the removal flow.
   fn current_playlist_removal_target(&self) -> Option<(String, String)> {
     let playlist_id = self.current_playlist_track_table_id()?;

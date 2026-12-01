@@ -113,6 +113,18 @@ pub fn handler(key: Key, app: &mut App) {
     Key::Char('x') => {
       app.apply(Action::OpenRemoveTrackDialog);
     }
+    // Shift+J / Shift+K move the hovered playlist track, like the queue's reorder.
+    Key::Char('J') | Key::Char('K') => match app.playlist_track_move(key == Key::Char('K')) {
+      Ok((playlist, track, from, before)) => {
+        app.apply(Action::MovePlaylistTrack {
+          playlist,
+          track,
+          from,
+          before,
+        });
+      }
+      Err(reason) => app.set_status_message(reason, 4),
+    },
     // `handle_app` routes to `handle_escape` first, so `Esc` handling here unreachable.
     Key::Char('q') if app.is_playlist_track_filter_active() => {
       app.clear_playlist_track_filter();

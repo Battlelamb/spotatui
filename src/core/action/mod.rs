@@ -189,6 +189,14 @@ pub enum Action {
     playlist: String,
     track: String,
   },
+  /// Move one Spotify playlist item, addressed by its URI and position, to
+  /// before `before` (positions counted before the move).
+  MovePlaylistTrack {
+    playlist: String,
+    track: String,
+    from: usize,
+    before: usize,
+  },
   /// Routed like [`Action::AddTrackToPlaylist`]; `position` is only read by
   /// the Spotify removal.
   RemoveTrackFromPlaylist {

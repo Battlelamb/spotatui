@@ -1,0 +1,1 @@
+- **Reorder a Spotify playlist from the terminal**: `J` / `K` move the hovered track down or up in a playlist you can edit, in the playlist's own order and without a filter. The move is checked against the track at that position, so a list that changed meanwhile is refused instead of moving the wrong track.

@@ -9,7 +9,7 @@ use librespot_core::SpotifyId;
 use librespot_metadata::{Episode, Track};
 use librespot_protocol::playlist4_external::{
   op::Kind, Add, ChangeInfo, Delta, Item, ItemAttributes, ListAttributes,
-  ListAttributesPartialState, ListChanges, MetaItem, Op, Rem, SelectedListContent,
+  ListAttributesPartialState, ListChanges, MetaItem, Mov, Op, Rem, SelectedListContent,
   UpdateListAttributes,
 };
 use protobuf::{Message, MessageField};
@@ -366,6 +366,66 @@ fn remove_op(index: i32, uri: &str) -> Op {
   op.set_kind(Kind::REM);
   op.rem = MessageField::some(rem);
   op
+}
+
+/// Move `length` items from `from` to before `to`, both counted in the list
+/// before the move (the Web API's `range_start` / `insert_before`).
+fn move_op(from: i32, length: i32, to: i32) -> Op {
+  let mut mov = Mov::new();
+  mov.set_from_index(from);
+  mov.set_length(length);
+  mov.set_to_index(to);
+  let mut op = Op::new();
+  op.set_kind(Kind::MOV);
+  op.mov = MessageField::some(mov);
+  op
+}
+
+/// Checked `range_start`, `insert_before`, `range_length` for a list of
+/// `total` items; `None` for a range off the list or a move that changes nothing.
+fn reorder_range(body: Option<&Value>, total: usize) -> Option<(i32, i32, i32)> {
+  let field = |key: &str| body.and_then(|body| body[key].as_u64());
+  let start = usize::try_from(field("range_start")?).ok()?;
+  let before = usize::try_from(field("insert_before")?).ok()?;
+  let length = usize::try_from(field("range_length").unwrap_or(1)).ok()?;
+  let end = start.checked_add(length)?;
+  if length == 0 || end > total || before > total || (start..=end).contains(&before) {
+    return None;
+  }
+  Some((
+    i32::try_from(start).ok()?,
+    i32::try_from(length).ok()?,
+    i32::try_from(before).ok()?,
+  ))
+}
+
+/// `PUT playlists/{id}/items` with `{"range_start", "insert_before",
+/// "range_length"?, "uri"?}`. `uri`, when given, must be the item at
+/// `range_start`, so a list that changed under the page is refused.
+pub async fn reorder_items(
+  session: &SpotifySession,
+  id: &str,
+  body: Option<&Value>,
+) -> anyhow::Result<Value> {
+  let first = fetch_playlist(session, id, 0, 1).await?;
+  let total = first.length().max(0) as usize;
+  let Some((start, length, before)) = reorder_range(body, total) else {
+    return Err(api_error(StatusCode::BAD_REQUEST, "Invalid range"));
+  };
+  let current = fetch_playlist(session, id, start as usize, 1).await?;
+  if let Some(expected) = body.and_then(|body| body["uri"].as_str()) {
+    let listed = current.contents.items.first().map(|item| item.uri());
+    anyhow::ensure!(
+      listed == Some(expected),
+      crate::core::i18n::LocalizedMessage::new(|s| s.status.infra.playlist_changed.to_string())
+    );
+  }
+  let changes = list_changes(
+    session,
+    current.revision(),
+    vec![move_op(start, length, before)],
+  );
+  post_changes(session, id, &changes).await
 }
 
 fn rename_op(name: Option<&str>, description: Option<&str>) -> Op {
@@ -747,5 +807,31 @@ mod tests {
   fn a_playlist_id_must_be_base62() {
     assert!(playlist_id("37i9dQZF1DXcBWIGoYBM5M").is_ok());
     assert!(playlist_id("not-an-id!").is_err());
+  }
+
+  #[test]
+  fn a_reorder_range_must_stay_on_the_list_and_move_something() {
+    let body = |start: u64, before: u64| json!({ "range_start": start, "insert_before": before });
+    assert_eq!(reorder_range(Some(&body(3, 1)), 5), Some((3, 1, 1)));
+    assert_eq!(reorder_range(Some(&body(1, 3)), 5), Some((1, 1, 3)));
+    assert_eq!(
+      reorder_range(Some(&body(0, 5)), 5),
+      Some((0, 1, 5)),
+      "to the end"
+    );
+    assert_eq!(reorder_range(Some(&body(2, 2)), 5), None, "before itself");
+    assert_eq!(reorder_range(Some(&body(2, 3)), 5), None, "after itself");
+    assert_eq!(reorder_range(Some(&body(5, 0)), 5), None, "off the list");
+    assert_eq!(reorder_range(Some(&body(0, 6)), 5), None);
+    assert_eq!(reorder_range(None, 5), None);
+  }
+
+  #[test]
+  fn a_move_op_carries_the_range() {
+    let op = move_op(4, 1, 1);
+    assert_eq!(op.kind(), Kind::MOV);
+    assert_eq!(op.mov.from_index(), 4);
+    assert_eq!(op.mov.length(), 1);
+    assert_eq!(op.mov.to_index(), 1);
   }
 }

@@ -692,6 +692,12 @@ pub fn help_entries_for(strings: &crate::core::i18n::Strings) -> Vec<HelpEntry> 
       Binding(|k| k.playing_actions),
       help.context_general,
     ),
+    row(
+      help.playlist_move,
+      Literal("J / K"),
+      help.context_playlist_tracks,
+    )
+    .needs(PLAYLIST_WRITE),
   ]
 }
 
@@ -818,6 +824,7 @@ pub fn default_binding(action: &Action) -> Exposure<TuiSurface> {
     Action::CreateYouTubePlaylist(_) => literal(ENTER, "Create playlist form"),
     Action::SearchTracksForPlaylist(_) => literal(ENTER, "Create playlist form"),
     Action::AddTrackToPlaylist { .. } => literal(ENTER, "Add to playlist picker"),
+    Action::MovePlaylistTrack { .. } => literal("J / K", "Track table (playlist views)"),
     Action::RemoveTrackFromPlaylist { .. } => literal(ENTER, "Remove track confirmation"),
     Action::FollowPlaylist(_) => literal("w", "Search result"),
     Action::UnfollowPlaylist(_) => literal("D", "Playlist"),
@@ -1147,6 +1154,14 @@ mod tests {
         ),
         Requirement::None,
       ),
+      (
+        row(
+          "Move the hovered track down / up in the playlist",
+          "J / K".into(),
+          "Track table (playlist views)",
+        ),
+        PLAYLIST_WRITE,
+      ),
     ]
   }
 
@@ -1248,6 +1263,11 @@ mod tests {
       expected.push(pin_row);
       for (row, needs) in &parity_rows {
         let mut row = row.clone();
+        // A fixed-key row hides when unmet, like `help_rows` does.
+        let fixed = ["^", "X", "J / K"].contains(&row[1].as_str());
+        if fixed && !app.availability(*needs).is_available() {
+          continue;
+        }
         if let Some(hint) = app.availability(*needs).localized_hint(app.strings()) {
           row[0] = app.strings().help.unavailable_description(&row[0], &hint);
         }
@@ -1741,6 +1761,12 @@ mod tests {
       },
       Action::CreateYouTubePlaylist(text()),
       Action::SearchTracksForPlaylist(text()),
+      Action::MovePlaylistTrack {
+        playlist: text(),
+        track: text(),
+        from: 0,
+        before: 0,
+      },
       Action::AddTrackToPlaylist {
         playlist: text(),
         track: text(),

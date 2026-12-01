@@ -39,6 +39,7 @@ enum Route {
   PlaylistItems(String),
   AddPlaylistItems(String),
   RemovePlaylistItems(String),
+  ReorderPlaylistItems(String),
   Search,
   PlaybackState,
   Devices,
@@ -105,6 +106,9 @@ impl Route {
       ("POST", ["playlists", playlist, "items" | "tracks"]) => Self::AddPlaylistItems(id(playlist)),
       ("DELETE", ["playlists", playlist, "items" | "tracks"]) => {
         Self::RemovePlaylistItems(id(playlist))
+      }
+      ("PUT", ["playlists", playlist, "items" | "tracks"]) => {
+        Self::ReorderPlaylistItems(id(playlist))
       }
       _ => return None,
     };
@@ -209,6 +213,7 @@ async fn run(
     Route::PlaylistItems(id) => playlists::playlist_items(session, &id, query).await,
     Route::AddPlaylistItems(id) => playlists::add_items(session, &id, body).await,
     Route::RemovePlaylistItems(id) => playlists::remove_items(session, &id, body).await,
+    Route::ReorderPlaylistItems(id) => playlists::reorder_items(session, &id, body).await,
     Route::Search => search::search(session, query).await,
     Route::PlaybackState => player::playback_state(session).await,
     Route::Devices => player::devices(session).await,

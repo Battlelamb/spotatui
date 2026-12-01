@@ -950,6 +950,13 @@ pub trait LibraryNetwork {
     track_id: TrackId<'static>,
     position: usize,
   );
+  async fn move_playlist_item(
+    &mut self,
+    playlist_id: PlaylistId<'static>,
+    track_uri: String,
+    from: usize,
+    before: usize,
+  );
   async fn toggle_save_track(&mut self, track_id: rspotify::model::idtypes::PlayableId<'static>);
   async fn current_user_saved_tracks_contains(&mut self, ids: Vec<TrackId<'static>>);
   async fn fetch_all_playlist_tracks_and_sort(&mut self, playlist_id: PlaylistId<'static>);
@@ -2057,6 +2064,45 @@ impl LibraryNetwork for Network {
           .await;
       }
       Err(e) => self.handle_error(anyhow!(e)).await,
+    }
+  }
+
+  async fn move_playlist_item(
+    &mut self,
+    playlist_id: PlaylistId<'static>,
+    track_uri: String,
+    from: usize,
+    before: usize,
+  ) {
+    let body = json!({
+      "range_start": from,
+      "insert_before": before,
+      "range_length": 1,
+      "uri": track_uri,
+    });
+    match spotify_api_request_json_for(
+      Method::PUT,
+      &format!("playlists/{}/items", playlist_id.id()),
+      &[],
+      Some(body),
+    )
+    .await
+    {
+      Ok(_) => {
+        {
+          let mut app = self.app.lock().await;
+          // Every position between the two ends shifted: drop the cached
+          // pages and reload the open table, like a removal.
+          app.mark_playlist_track_pages_stale(&playlist_id);
+          app.reload_playlist_tracks(playlist_id);
+        }
+        let moved = self.strings().await.status.infra.playlist_moved;
+        self.show_status_message(moved.to_string(), 2).await;
+      }
+      Err(e) => {
+        self.app.lock().await.forget_pending_row_selection();
+        self.handle_error(anyhow!(e)).await;
+      }
     }
   }
 

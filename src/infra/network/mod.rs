@@ -102,6 +102,8 @@ pub enum IoEvent {
   AddTrackToPlaylist(String, String),
   /// Playlist id/URI, track id/URI, position.
   RemoveTrackFromPlaylistAtPosition(String, String, usize),
+  /// Playlist id/URI, track URI at `from`, `from`, the position to insert before.
+  MovePlaylistItem(String, String, usize, usize),
   GetUser,
   /// The audio analysis of a Spotify track, by base62 id, for the pitch view.
   GetAudioAnalysis(String),
@@ -911,6 +913,11 @@ impl Network {
       IoEvent::AddTrackToPlaylist(playlist_id, track_id) => {
         if let (Some(pid), Some(tid)) = (ids::playlist_id(&playlist_id), ids::track_id(&track_id)) {
           self.add_track_to_playlist(pid, tid).await;
+        }
+      }
+      IoEvent::MovePlaylistItem(playlist_id, track_uri, from, before) => {
+        if let Some(pid) = ids::playlist_id(&playlist_id) {
+          self.move_playlist_item(pid, track_uri, from, before).await;
         }
       }
       IoEvent::RemoveTrackFromPlaylistAtPosition(playlist_id, track_id, position) => {
