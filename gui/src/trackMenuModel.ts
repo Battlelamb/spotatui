@@ -72,13 +72,20 @@ export function trackMenu(
       action: { ToggleSaveTrack: uri },
     });
   const source = sourceOf(uri);
-  if (uri && source !== "Radio" && source !== "AppleMusic")
+  if (uri && source !== "Radio" && source !== "AppleMusic") {
+    edit.push({
+      id: "play-next",
+      label: s.play_next,
+      kind: "action",
+      action: { QueueTrackNext: track },
+    });
     edit.push({
       id: "queue",
       label: s.add_queue,
       kind: "action",
       action: { QueueTrack: track },
     });
+  }
 
   const go: MenuEntry[] = [];
   if (song && track.id)

@@ -296,6 +296,7 @@ pub const ZH_HANS: GuiStrings = GuiStrings {
   remove_liked: "从喜欢的歌曲中移除",
   save_liked: "保存到喜欢的歌曲",
   add_queue: "添加到队列",
+  play_next: "下一首播放",
   go_artist: "前往艺人",
   go_album: "前往专辑",
   share: "分享",

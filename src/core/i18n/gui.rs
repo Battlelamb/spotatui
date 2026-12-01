@@ -305,6 +305,7 @@ pub struct GuiStrings {
   pub remove_liked: &'static str,
   pub save_liked: &'static str,
   pub add_queue: &'static str,
+  pub play_next: &'static str,
   pub go_artist: &'static str,
   pub go_album: &'static str,
   pub share: &'static str,

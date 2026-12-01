@@ -1,0 +1,1 @@
+- **Play next in the desktop app**: a track's menu offers Play next beside Add to queue.

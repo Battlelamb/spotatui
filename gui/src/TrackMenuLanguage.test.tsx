@@ -124,6 +124,7 @@ it("all menu button keys survive a language switch so the focused DOM node is re
     after = buttons(alternate);
   expect(before.map((node) => node.key)).toEqual([
     "save",
+    "play-next",
     "queue",
     "radio",
     "artist",

@@ -296,6 +296,7 @@ pub const EN: GuiStrings = GuiStrings {
   remove_liked: "Remove from Liked Songs",
   save_liked: "Save to Liked Songs",
   add_queue: "Add to queue",
+  play_next: "Play next",
   go_artist: "Go to artist",
   go_album: "Go to album",
   share: "Share",

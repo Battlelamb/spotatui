@@ -294,6 +294,7 @@ pub const ZH_HANT: GuiStrings = GuiStrings {
   remove_liked: "從喜歡的歌曲中移除",
   save_liked: "儲存到喜歡的歌曲",
   add_queue: "加入佇列",
+  play_next: "下一首播放",
   go_artist: "前往藝人",
   go_album: "前往專輯",
   share: "分享",

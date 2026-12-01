@@ -42,7 +42,12 @@ const labels = (groups: MenuEntry[][]) =>
 describe("trackMenu", () => {
   it("offers Spotify's track entries in three groups", () => {
     expect(labels(trackMenu(track(), false, [playlist]))).toEqual([
-      ["Add to playlist", "Save to your Liked Songs", "Add to queue"],
+      [
+        "Add to playlist",
+        "Save to your Liked Songs",
+        "Play next",
+        "Add to queue",
+      ],
       ["Go to song radio", "Go to artist", "Go to album"],
       ["Share"],
     ]);
@@ -66,6 +71,7 @@ describe("trackMenu", () => {
   it("names the removal for a liked track and leaves out Add to playlist with no editable playlist", () => {
     expect(labels(trackMenu(track(), true, []))[0]).toEqual([
       "Remove from your Liked Songs",
+      "Play next",
       "Add to queue",
     ]);
   });
@@ -100,7 +106,7 @@ describe("trackMenu", () => {
       artist_refs: [],
     });
     expect(labels(trackMenu(local, false, [playlist]))).toEqual([
-      ["Add to queue"],
+      ["Play next", "Add to queue"],
     ]);
     expect(
       trackMenu(track({ uri: "radio:https://x", id: null }), false, []),
@@ -122,6 +128,7 @@ describe("trackMenu in a list", () => {
       "Add to playlist",
       "Remove from this playlist",
       "Save to your Liked Songs",
+      "Play next",
       "Add to queue",
     ]);
     expect(edit[1]).toEqual({
@@ -149,7 +156,7 @@ describe("trackMenu in a list", () => {
     });
     const episode = track({ uri: "spotify:episode:e1", id: "e1" });
     expect(labels(trackMenu(episode, false, []))).toEqual([
-      ["Save to your Liked Songs", "Add to queue"],
+      ["Save to your Liked Songs", "Play next", "Add to queue"],
       ["Go to artist", "Go to album"],
     ]);
   });
