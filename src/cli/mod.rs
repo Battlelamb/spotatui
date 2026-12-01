@@ -11,7 +11,9 @@ mod sync;
 mod update;
 mod util;
 
-pub use self::clap::{list_subcommand, play_subcommand, playback_subcommand, search_subcommand};
+pub use self::clap::{
+  list_subcommand, play_subcommand, playback_subcommand, playlist_subcommand, search_subcommand,
+};
 pub use self::history::{handle_history_matches, history_subcommand};
 #[cfg(feature = "mcp-server")]
 pub use self::mcp::mcp_subcommand;

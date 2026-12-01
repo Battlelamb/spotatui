@@ -461,6 +461,108 @@ way you want. The format option will be applied to every item found.",
     )
 }
 
+/// A track URI or `open.spotify.com/track/` link, as a `spotify:track:` URI.
+fn parse_track_uri(input: &str) -> Result<String, String> {
+  let input = input.trim();
+  let id = if let Some(id) = input.strip_prefix("spotify:track:") {
+    id
+  } else {
+    let link = input
+      .strip_prefix("https://")
+      .or_else(|| input.strip_prefix("http://"))
+      .unwrap_or(input);
+    let path = link
+      .strip_prefix("open.spotify.com/track/")
+      .ok_or_else(|| {
+        "expected a spotify:track: URI or an open.spotify.com/track/ link".to_string()
+      })?;
+    path.split(['?', '#', '/']).next().unwrap_or(path)
+  };
+  if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+    return Err("the track id must be base62".to_string());
+  }
+  Ok(format!("spotify:track:{id}"))
+}
+
+pub fn playlist_subcommand() -> Command {
+  let playlist = |name: &'static str, help: &'static str| {
+    Arg::new(name)
+      .required(true)
+      .value_name("PLAYLIST")
+      .value_parser(parse_playlist_uri)
+      .help(help)
+  };
+  let tracks = Arg::new("tracks")
+    .required(true)
+    .num_args(1..)
+    .value_name("TRACK")
+    .value_parser(parse_track_uri)
+    .help("spotify:track: URIs or open.spotify.com/track/ links");
+  Command::new("playlist")
+    .version(env!("CARGO_PKG_VERSION"))
+    .author(env!("CARGO_PKG_AUTHORS"))
+    .about("Creates, copies, merges and edits Spotify playlists")
+    .visible_alias("pl")
+    .subcommand_required(true)
+    .subcommand(
+      Command::new("new")
+        .about("Creates a playlist and prints its URI")
+        .arg(Arg::new("name").required(true).value_name("NAME"))
+        .arg(
+          Arg::new("description")
+            .long("description")
+            .value_name("TEXT")
+            .help("The playlist description"),
+        )
+        .arg(
+          Arg::new("public")
+            .long("public")
+            .action(ArgAction::SetTrue)
+            .help("Make it public (private by default)"),
+        ),
+    )
+    .subcommand(
+      Command::new("delete")
+        .about("Removes a playlist from your library (unfollows it)")
+        .arg(playlist("playlist", "The playlist URI or link")),
+    )
+    .subcommand(
+      Command::new("add")
+        .about("Adds tracks to the end of a playlist")
+        .arg(playlist("playlist", "The playlist URI or link"))
+        .arg(tracks.clone()),
+    )
+    .subcommand(
+      Command::new("remove")
+        .about("Removes every occurrence of the tracks from a playlist")
+        .arg(playlist("playlist", "The playlist URI or link"))
+        .arg(tracks),
+    )
+    .subcommand(
+      Command::new("import")
+        .about("Adds the tracks of one playlist that another lacks")
+        .arg(playlist("from", "The playlist to copy tracks from"))
+        .arg(playlist("to", "The playlist to add them to"))
+        .arg(
+          Arg::new("duplicates")
+            .long("allow-duplicates")
+            .action(ArgAction::SetTrue)
+            .help("Also add tracks the target already has"),
+        ),
+    )
+    .subcommand(
+      Command::new("fork")
+        .about("Copies a playlist into a new one of yours and prints its URI")
+        .arg(playlist("playlist", "The playlist URI or link"))
+        .arg(
+          Arg::new("name")
+            .long("name")
+            .value_name("NAME")
+            .help("The new name (default: the original's name)"),
+        ),
+    )
+}
+
 pub fn search_subcommand() -> Command {
   Command::new("search")
     .version(env!("CARGO_PKG_VERSION"))
@@ -534,6 +636,54 @@ specify it.",
         .required(true)
         .multiple(false),
     )
+}
+
+#[cfg(test)]
+mod playlist_tests {
+  use super::*;
+
+  #[test]
+  fn track_arguments_take_uris_and_links_only() {
+    let id = "4uLU6hMCjMI75M1A2tKUQC";
+    assert_eq!(
+      parse_track_uri(&format!("spotify:track:{id}")),
+      Ok(format!("spotify:track:{id}"))
+    );
+    assert_eq!(
+      parse_track_uri(&format!("https://open.spotify.com/track/{id}?si=x")),
+      Ok(format!("spotify:track:{id}"))
+    );
+    assert!(parse_track_uri("spotify:album:abc").is_err());
+    assert!(parse_track_uri("spotify:track:a/b").is_err());
+  }
+
+  #[test]
+  fn the_playlist_subcommands_parse() {
+    let command = playlist_subcommand();
+    let matches = command
+      .clone()
+      .try_get_matches_from([
+        "playlist",
+        "import",
+        "spotify:playlist:abc",
+        "spotify:playlist:def",
+      ])
+      .expect("import parses");
+    let (name, import) = matches.subcommand().expect("a subcommand");
+    assert_eq!(name, "import");
+    assert_eq!(
+      import.get_one::<String>("to").map(String::as_str),
+      Some("spotify:playlist:def")
+    );
+    assert!(
+      command
+        .clone()
+        .try_get_matches_from(["playlist", "add", "spotify:playlist:abc"])
+        .is_err(),
+      "add needs tracks"
+    );
+    assert!(command.try_get_matches_from(["playlist"]).is_err());
+  }
 }
 
 #[cfg(test)]

@@ -1,0 +1,1 @@
+- **`spotatui playlist`**: `new`, `delete`, `add`, `remove`, `import` (merge one playlist into another without duplicates) and `fork` (copy any playlist into a new one of yours) from the command line.

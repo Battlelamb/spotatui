@@ -1019,7 +1019,11 @@ impl Network {
     Ok(())
   }
 
-  async fn playlist_add_uris(&self, playlist_id: &str, uris: &[String]) -> anyhow::Result<()> {
+  pub(crate) async fn playlist_add_uris(
+    &self,
+    playlist_id: &str,
+    uris: &[String],
+  ) -> anyhow::Result<()> {
     for batch in uris.chunks(100) {
       spotify_api_request_json_for(
         Method::POST,
@@ -1032,7 +1036,7 @@ impl Network {
     Ok(())
   }
 
-  pub(super) async fn library_remove_uris(&self, uris: &[String]) -> anyhow::Result<()> {
+  pub(crate) async fn library_remove_uris(&self, uris: &[String]) -> anyhow::Result<()> {
     for batch in uri_batches(uris) {
       let query = vec![("uris", batch.join(","))];
       spotify_api_request_json_for(

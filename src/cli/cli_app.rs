@@ -19,6 +19,150 @@ pub struct CliApp {
 // I just .await all processes and directly interact
 // by calling network.handle_network_event
 impl CliApp {
+  /// `spotatui playlist new|delete|add|remove|import|fork`.
+  pub async fn playlist_command(&mut self, matches: &clap::ArgMatches) -> Result<String> {
+    use crate::infra::network::requests::spotify_api_request_json_for;
+    let playlist_id = |matches: &clap::ArgMatches, name: &str| -> Result<String> {
+      let uri = matches
+        .get_one::<String>(name)
+        .ok_or_else(|| anyhow!("missing {name}"))?;
+      Ok(uri.trim_start_matches("spotify:playlist:").to_string())
+    };
+    let tracks = |matches: &clap::ArgMatches| -> Vec<String> {
+      matches
+        .get_many::<String>("tracks")
+        .map(|tracks| tracks.cloned().collect())
+        .unwrap_or_default()
+    };
+    match matches.subcommand() {
+      Some(("new", m)) => {
+        let name = m.get_one::<String>("name").cloned().unwrap_or_default();
+        let description = m
+          .get_one::<String>("description")
+          .cloned()
+          .unwrap_or_default();
+        let id = self
+          .create_playlist(&name, &description, m.get_flag("public"))
+          .await?;
+        Ok(format!("spotify:playlist:{id}"))
+      }
+      Some(("delete", m)) => {
+        let id = playlist_id(m, "playlist")?;
+        self
+          .net
+          .library_remove_uris(&[format!("spotify:playlist:{id}")])
+          .await?;
+        Ok(format!("Removed spotify:playlist:{id} from your library"))
+      }
+      Some(("add", m)) => {
+        let id = playlist_id(m, "playlist")?;
+        let uris = tracks(m);
+        self.net.playlist_add_uris(&id, &uris).await?;
+        Ok(format!("Added {} track(s)", uris.len()))
+      }
+      Some(("remove", m)) => {
+        let id = playlist_id(m, "playlist")?;
+        let uris = tracks(m);
+        let items: Vec<_> = uris
+          .iter()
+          .map(|uri| serde_json::json!({ "uri": uri }))
+          .collect();
+        spotify_api_request_json_for(
+          Method::DELETE,
+          &format!("playlists/{id}/items"),
+          &[],
+          Some(serde_json::json!({ "items": items })),
+        )
+        .await?;
+        Ok(format!(
+          "Removed {} track(s) wherever they were",
+          uris.len()
+        ))
+      }
+      Some(("import", m)) => {
+        let from = playlist_id(m, "from")?;
+        let to = playlist_id(m, "to")?;
+        let source = self.playlist_uris(&from).await?;
+        let target = if m.get_flag("duplicates") {
+          Vec::new()
+        } else {
+          self.playlist_uris(&to).await?
+        };
+        let (add, skipped) = import_plan(&source, &target, m.get_flag("duplicates"));
+        self.net.playlist_add_uris(&to, &add).await?;
+        Ok(format!(
+          "Added {} track(s), skipped {skipped} already there",
+          add.len()
+        ))
+      }
+      Some(("fork", m)) => {
+        let id = playlist_id(m, "playlist")?;
+        let name = match m.get_one::<String>("name") {
+          Some(name) => name.clone(),
+          None => spotify_api_request_json_for(Method::GET, &format!("playlists/{id}"), &[], None)
+            .await?
+            .get("name")
+            .and_then(|name| name.as_str())
+            .map(str::to_string)
+            .unwrap_or_else(|| "Forked playlist".to_string()),
+        };
+        let uris = self.playlist_uris(&id).await?;
+        let description = format!("Forked from spotify:playlist:{id} with spotatui");
+        let new_id = self.create_playlist(&name, &description, false).await?;
+        self.net.playlist_add_uris(&new_id, &uris).await?;
+        Ok(format!(
+          "spotify:playlist:{new_id} ({} track(s))",
+          uris.len()
+        ))
+      }
+      _ => Err(anyhow!("unknown playlist command")),
+    }
+  }
+
+  /// Every addable item URI of a playlist, in order (local files cannot be added).
+  async fn playlist_uris(&mut self, id: &str) -> Result<Vec<String>> {
+    let playlist = rspotify::model::idtypes::PlaylistId::from_id(id.to_string())?;
+    let items = self.net.read_playlist_items(&playlist, None).await?;
+    Ok(
+      items
+        .into_iter()
+        .filter_map(|item| match item {
+          PlayableInfo::Track(track) => track.uri,
+          PlayableInfo::Episode(episode) => episode
+            .uri
+            .or_else(|| episode.id.map(|id| format!("spotify:episode:{id}"))),
+        })
+        .filter(|uri| uri.starts_with("spotify:track:") || uri.starts_with("spotify:episode:"))
+        .collect(),
+    )
+  }
+
+  /// `POST me/playlists`; returns the new playlist's base62 id.
+  async fn create_playlist(
+    &mut self,
+    name: &str,
+    description: &str,
+    public: bool,
+  ) -> Result<String> {
+    let created = crate::infra::network::requests::spotify_api_request_json_for(
+      Method::POST,
+      "me/playlists",
+      &[],
+      Some(serde_json::json!({
+        "name": name,
+        "public": public,
+        "collaborative": false,
+        "description": description,
+      })),
+    )
+    .await?;
+    created
+      .get("id")
+      .and_then(|id| id.as_str())
+      .map(str::to_string)
+      .ok_or_else(|| anyhow!("Spotify created the playlist but returned no id"))
+  }
+
   pub fn new(net: Network, config: UserConfig) -> Self {
     Self { net, config }
   }
@@ -1279,5 +1423,42 @@ mod tests {
       album_share_url(Some(&item)).unwrap(),
       "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy"
     );
+  }
+}
+
+/// The source URIs to add and how many were skipped: without duplicates, an
+/// item already in the target (or earlier in the source) is skipped.
+fn import_plan(source: &[String], target: &[String], duplicates: bool) -> (Vec<String>, usize) {
+  if duplicates {
+    return (source.to_vec(), 0);
+  }
+  let mut seen: std::collections::HashSet<&str> = target.iter().map(String::as_str).collect();
+  let add: Vec<String> = source
+    .iter()
+    .filter(|uri| seen.insert(uri.as_str()))
+    .cloned()
+    .collect();
+  let skipped = source.len() - add.len();
+  (add, skipped)
+}
+
+#[cfg(test)]
+mod import_tests {
+  use super::import_plan;
+
+  #[test]
+  fn an_import_skips_what_the_target_has_and_source_repeats() {
+    let source = vec![
+      "a".to_string(),
+      "b".to_string(),
+      "a".to_string(),
+      "c".to_string(),
+    ];
+    let target = vec!["c".to_string()];
+    assert_eq!(
+      import_plan(&source, &target, false),
+      (vec!["a".to_string(), "b".to_string()], 2)
+    );
+    assert_eq!(import_plan(&source, &target, true), (source.clone(), 0));
   }
 }

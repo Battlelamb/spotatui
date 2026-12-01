@@ -221,6 +221,7 @@ pub async fn handle_matches(
           .await,
       )
     }
+    "playlist" => cli.playlist_command(matches).await,
     // Clap enforces that one of the things above is specified
     _ => unreachable!(),
   };

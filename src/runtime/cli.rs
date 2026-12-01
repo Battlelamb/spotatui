@@ -102,6 +102,7 @@ publicly.",
     .subcommand(cli::list_subcommand())
     .subcommand(cli::history_subcommand())
     .subcommand(cli::search_subcommand())
+    .subcommand(cli::playlist_subcommand())
     .subcommand(cli::sync_subcommand()),
   );
 

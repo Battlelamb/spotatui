@@ -98,6 +98,29 @@ spotatui search "daft punk" --artists --limit 10
 | `-b, --albums` / `-a, --artists` / `-p, --playlists` / `-t, --tracks` / `-w, --shows` | What to search |
 | `--limit <1-10>` | Maximum results |
 
+## `playlist` (alias `pl`)
+
+Create, copy, merge and edit Spotify playlists. `PLAYLIST` takes a
+`spotify:playlist:` URI or an `open.spotify.com/playlist/` link, `TRACK` a
+`spotify:track:` URI or an `open.spotify.com/track/` link.
+
+| Command | Does |
+| --- | --- |
+| `playlist new NAME [--description TEXT] [--public]` | Create a playlist (private by default) and print its URI |
+| `playlist delete PLAYLIST` | Remove a playlist from your library (unfollow it) |
+| `playlist add PLAYLIST TRACK...` | Add tracks to the end |
+| `playlist remove PLAYLIST TRACK...` | Remove every occurrence of the tracks |
+| `playlist import FROM TO [--allow-duplicates]` | Add the tracks of FROM that TO lacks; repeats in FROM are added once |
+| `playlist fork PLAYLIST [--name NAME]` | Copy a playlist into a new private one of yours and print its URI |
+
+Local files in a playlist cannot be added to another one, so `import` and
+`fork` leave them out.
+
+```bash
+spotatui playlist fork "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M" --name "My Hits"
+spotatui pl import spotify:playlist:AAA spotify:playlist:BBB
+```
+
 ## `sync`
 
 Sync the linked playlists across sources (see [Playlist sync](playlist-sync.md)). It needs no Spotify device and exits non-zero when the sync fails.
