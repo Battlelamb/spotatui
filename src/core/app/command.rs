@@ -47,6 +47,13 @@ impl App {
       Command::SaveQueue(name) => self.save_queue_as_playlist(name),
       Command::Search(text) => return CommandOutcome::Search(text),
       Command::Logs => self.open_log_viewer(),
+      Command::Sort(field) => self.sort_focused_list(field),
+      Command::Theme(name) => self.switch_theme_preset(&name),
+      Command::Refresh => {
+        self.dispatch(IoEvent::GetCurrentPlayback);
+        self.apply(Action::RefreshQueue);
+        self.apply(Action::RefreshDevices);
+      }
       Command::Reload => self.reload_config(),
       Command::Reconnect => self.reconnect_native_player(),
       Command::Logout => {
@@ -117,6 +124,44 @@ impl App {
           .config_reload_failed(&error.to_string());
         self.set_error_status_message(message, 6);
       }
+    }
+  }
+
+  /// Sort the list the focus is on; a field that list has no use for is refused.
+  fn sort_focused_list(&mut self, field: crate::core::sort::SortField) {
+    use crate::core::sort::SortContext;
+    let context = match self.get_current_route().active_block {
+      ActiveBlock::TrackTable => SortContext::PlaylistTracks,
+      ActiveBlock::AlbumList => SortContext::SavedAlbums,
+      ActiveBlock::Artists => SortContext::SavedArtists,
+      ActiveBlock::RecentlyPlayed => SortContext::RecentlyPlayed,
+      ActiveBlock::MyPlaylists => SortContext::SidebarPlaylists,
+      _ => {
+        self.set_status_message(self.strings().status.app.sort_unsupported, 4);
+        return;
+      }
+    };
+    if !context.available_fields().contains(&field) {
+      self.set_status_message(self.strings().status.app.sort_unsupported, 4);
+      return;
+    }
+    self.apply(Action::Sort { context, field });
+  }
+
+  /// Switch to the first preset whose name starts with `name`, case-insensitively.
+  fn switch_theme_preset(&mut self, name: &str) {
+    let wanted = name.to_lowercase();
+    let preset = crate::core::theme::ThemePreset::all()
+      .iter()
+      .find(|preset| preset.name().to_lowercase().starts_with(&wanted));
+    match preset {
+      Some(preset) => {
+        self.apply(Action::SetSetting {
+          id: "theme.preset".to_string(),
+          value: crate::core::action::SettingInput::Text(preset.name().to_string()),
+        });
+      }
+      None => self.set_status_message(self.strings().status.app.theme_not_found(name), 4),
     }
   }
 

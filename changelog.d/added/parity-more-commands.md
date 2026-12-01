@@ -1,0 +1,1 @@
+- **More `:` commands**: `sort FIELD`, `theme NAME`, `newplaylist NAME`, `add` (the playing track to a playlist) and `refresh`.

@@ -111,6 +111,11 @@ its argument, Enter runs it, and Esc closes it. Commands:
 | `focus queue\|lyrics\|devices\|settings\|help\|recent\|party\|visualizer\|mini\|home` (`goto`) | Open a screen |
 | `source spotify\|local\|subsonic\|radio\|youtube\|qobuz` | Switch the browse source |
 | `device NAME` | Play on the first device whose name starts with NAME |
+| `sort name\|added\|artist\|album\|duration\|released\|default` | Sort the focused list (tracks, albums, artists, Recently Played, the playlist sidebar) |
+| `theme NAME` | Switch the theme preset (`theme tokyo`, `theme nord`); saved to `config.yml` |
+| `newplaylist NAME` | Create an empty Spotify playlist |
+| `add` | Add the playing track to a playlist |
+| `refresh` | Fetch the playback, the queue and the devices again |
 | `logs` | Show the tail of this session's log, errors and warnings colored |
 | `reload` | Read `config.yml` again: keys, theme and behavior (streaming settings apply at the next launch) |
 | `reconnect` | Rebuild spotatui's own Spotify player in place: after a new audio output, or a stuck session |

@@ -949,6 +949,11 @@ fn every_typed_message_fills_its_placeholders_and_preserves_all_arguments() {
       ["SENTINEL_NAME_中"]
     );
     check!(
+      "status_app.theme_not_found",
+      strings.status.app.theme_not_found("SENTINEL_NAME_中"),
+      ["SENTINEL_NAME_中"]
+    );
+    check!(
       "status_app.config_reload_failed",
       strings.status.app.config_reload_failed("SENTINEL_ERROR_中"),
       ["SENTINEL_ERROR_中"]

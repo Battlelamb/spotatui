@@ -27,6 +27,12 @@ pub enum Command {
   Reconnect,
   /// Forget the saved Spotify login, then offer to quit.
   Logout,
+  /// Sort the focused list by this field.
+  Sort(crate::core::sort::SortField),
+  /// Switch to the first theme preset whose name starts with this text.
+  Theme(String),
+  /// Fetch the playback, the queue and the devices again.
+  Refresh,
   /// Frontend-owned: open the help screen.
   Help,
   /// Frontend-owned: leave the app.
@@ -74,6 +80,17 @@ pub const COMMANDS: &[(&str, &str)] = &[
   ("reload", "read config.yml again (keys, theme, behavior)"),
   ("reconnect", "rebuild spotatui's own Spotify player"),
   ("logout", "forget the saved Spotify login"),
+  (
+    "sort",
+    "sort name|added|artist|album|duration|released|default: sort the focused list",
+  ),
+  ("theme", "theme NAME: switch the theme preset"),
+  (
+    "newplaylist",
+    "newplaylist NAME: create an empty Spotify playlist",
+  ),
+  ("add", "add the playing track to a playlist"),
+  ("refresh", "fetch the playback, queue and devices again"),
   ("help", "show every key"),
   ("quit", "leave spotatui"),
 ];
@@ -89,6 +106,17 @@ const FOCUS_TARGETS: &[(&str, NavTarget)] = &[
   ("visualizer", NavTarget::Analysis),
   ("mini", NavTarget::MiniPlayer),
   ("home", NavTarget::Home),
+];
+
+const SORT_FIELDS: &[(&str, crate::core::sort::SortField)] = &[
+  ("default", crate::core::sort::SortField::Default),
+  ("name", crate::core::sort::SortField::Name),
+  ("title", crate::core::sort::SortField::Name),
+  ("added", crate::core::sort::SortField::DateAdded),
+  ("artist", crate::core::sort::SortField::Artist),
+  ("album", crate::core::sort::SortField::Album),
+  ("duration", crate::core::sort::SortField::Duration),
+  ("released", crate::core::sort::SortField::ReleaseDate),
 ];
 
 const SOURCES: &[(&str, Source)] = &[
@@ -161,6 +189,16 @@ pub fn parse_command(input: &str) -> Result<Command, String> {
     "reload" => no_arg(Command::Reload),
     "reconnect" => no_arg(Command::Reconnect),
     "logout" => no_arg(Command::Logout),
+    "refresh" => no_arg(Command::Refresh),
+    "add" => no_arg(Command::Apply(Box::new(Action::OpenAddPlayingTrackDialog))),
+    "newplaylist" if !arg.is_empty() => Ok(Command::Apply(Box::new(Action::CreatePlaylist {
+      name: arg.to_string(),
+      track_uris: Vec::new(),
+    }))),
+    "theme" if !arg.is_empty() => Ok(Command::Theme(arg.to_string())),
+    "sort" => lookup(SORT_FIELDS, arg)
+      .map(Command::Sort)
+      .ok_or_else(usage),
     "quit" => no_arg(Command::Quit),
     "seek" => parse_seek(arg).ok_or_else(usage),
     "volume" => parse_volume(arg).ok_or_else(usage),
@@ -302,6 +340,11 @@ pub fn complete_command(input: &str, devices: &[String]) -> String {
     "focus" | "goto" => FOCUS_TARGETS.iter().map(|(name, _)| *name).collect(),
     "source" => SOURCES.iter().map(|(name, _)| *name).collect(),
     "repeat" | "loop" => vec!["off", "context", "track"],
+    "sort" => SORT_FIELDS.iter().map(|(name, _)| *name).collect(),
+    "theme" => crate::core::theme::ThemePreset::all()
+      .iter()
+      .map(|preset| preset.name())
+      .collect(),
     "shuffle" => vec!["on", "off"],
     "device" => devices.iter().map(String::as_str).collect(),
     _ => return input.to_string(),
@@ -445,6 +488,18 @@ mod tests {
       Ok(Command::SaveQueue("Road trip".into()))
     );
     assert!(parse_command("savequeue").is_err());
+    assert_eq!(
+      parse_command("sort art"),
+      Ok(Command::Sort(crate::core::sort::SortField::Artist))
+    );
+    assert!(
+      parse_command("sort a").is_err(),
+      "added/artist/album is ambiguous"
+    );
+    assert_eq!(
+      parse_command("theme nord"),
+      Ok(Command::Theme("nord".into()))
+    );
   }
 
   #[test]

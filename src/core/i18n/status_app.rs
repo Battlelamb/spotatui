@@ -125,6 +125,8 @@ pub struct AppStatusStrings {
   pub config_reload_failed: &'static str,
   pub reconnect_unavailable: &'static str,
   pub logged_out: &'static str,
+  pub sort_unsupported: &'static str,
+  pub theme_not_found: &'static str,
   pub find_unsupported: &'static str,
   pub queued: &'static str,
   pub recap_browser_failed: &'static str,
@@ -285,6 +287,8 @@ pub const EN: AppStatusStrings = AppStatusStrings {
   config_reload_failed: "Could not reload config.yml: {error}",
   reconnect_unavailable: "Nothing to reconnect: spotatui's own Spotify player is not playing",
   logged_out: "Logged out of Spotify. The next launch asks you to log in again",
+  sort_unsupported: "This list cannot be sorted that way",
+  theme_not_found: "No theme named {name}",
   find_unsupported: "Find works in track lists, album tracks, the queue and recently played",
   queued: "Queued: {name}",
   recap_browser_failed: "Recap saved at {path} (couldn't open browser)",
@@ -449,6 +453,8 @@ pub const ZH_HANS: AppStatusStrings = AppStatusStrings {
   config_reload_failed: "无法重新加载 config.yml：{error}",
   reconnect_unavailable: "无需重连：spotatui 自带的 Spotify 播放器未在播放",
   logged_out: "已退出 Spotify。下次启动时需要重新登录",
+  sort_unsupported: "此列表无法按该方式排序",
+  theme_not_found: "没有名为 {name} 的主题",
   find_unsupported: "查找仅适用于歌曲列表、专辑歌曲、队列和最近播放",
   queued: "已加入队列：{name}",
   recap_browser_failed: "回顾已保存至 {path}（无法打开浏览器）",
@@ -613,6 +619,8 @@ pub const ZH_HANT: AppStatusStrings = AppStatusStrings {
   config_reload_failed: "無法重新載入 config.yml：{error}",
   reconnect_unavailable: "無需重新連線：spotatui 內建的 Spotify 播放器未在播放",
   logged_out: "已登出 Spotify。下次啟動時需要重新登入",
+  sort_unsupported: "此清單無法按該方式排序",
+  theme_not_found: "沒有名為 {name} 的主題",
   find_unsupported: "尋找僅適用於歌曲清單、專輯歌曲、佇列和最近播放",
   queued: "已加入佇列：{name}",
   recap_browser_failed: "回顧已儲存至 {path}（無法開啟瀏覽器）",
@@ -736,6 +744,9 @@ impl AppStatusStrings {
   }
   pub fn queue_cleared(&self, count: usize) -> String {
     crate::core::i18n::format_template(self.queue_cleared, &[("count", &count.to_string())])
+  }
+  pub fn theme_not_found(&self, name: &str) -> String {
+    crate::core::i18n::format_template(self.theme_not_found, &[("name", name)])
   }
   pub fn config_reload_failed(&self, error: &str) -> String {
     crate::core::i18n::format_template(self.config_reload_failed, &[("error", error)])
