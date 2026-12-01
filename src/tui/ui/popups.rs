@@ -218,6 +218,53 @@ pub fn draw_help_menu(f: &mut Frame<'_>, app: &App) {
 }
 
 #[cfg(test)]
+mod item_menu_tests {
+  use super::*;
+  use ratatui::{backend::TestBackend, Terminal};
+
+  #[test]
+  fn the_item_menu_lists_numbered_actions_under_the_track_name() {
+    let mut app = App::default();
+    let mut track = crate::core::plugin_api::TrackInfo::from(
+      &crate::core::test_helpers::full_track("4uLU6hMCjMI75M1A2tKUQC", "Teardrop"),
+    );
+    track.album_id = Some("album1".into());
+    app.view.item_menu = Some(crate::core::app::ItemMenu {
+      track,
+      queue_position: None,
+      selected: 1,
+    });
+    let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+    terminal.draw(|f| draw_item_menu(f, &app)).unwrap();
+    let buffer = terminal.backend().buffer();
+    let text: String = (0..24)
+      .map(|y| {
+        (0..80)
+          .filter_map(|x| buffer.cell((x, y)).map(|cell| cell.symbol().to_string()))
+          .collect::<String>()
+      })
+      .collect::<Vec<_>>()
+      .join("\n");
+    assert!(text.contains("Actions: Teardrop"), "{text}");
+    assert!(text.contains("1 Play"), "{text}");
+    assert!(text.contains("▶ 2 Play next"), "{text}");
+    assert!(text.contains("Go to album"), "{text}");
+    assert!(text.contains("Copy link"), "{text}");
+  }
+
+  #[test]
+  fn a_closed_item_menu_draws_nothing() {
+    let app = App::default();
+    let mut terminal = Terminal::new(TestBackend::new(40, 10)).unwrap();
+    terminal.draw(|f| draw_item_menu(f, &app)).unwrap();
+    let buffer = terminal.backend().buffer();
+    assert!(
+      (0..10).all(|y| (0..40).all(|x| buffer.cell((x, y)).is_some_and(|c| c.symbol() == " ")))
+    );
+  }
+}
+
+#[cfg(test)]
 mod help_menu_tests {
   use super::*;
   use ratatui::{backend::TestBackend, Terminal};
