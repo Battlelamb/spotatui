@@ -19,6 +19,14 @@ pub enum Command {
   Device(String),
   /// Save the playing queue item and the queue as a new Spotify playlist.
   SaveQueue(String),
+  /// Show this session's log.
+  Logs,
+  /// Read `config.yml` again.
+  Reload,
+  /// Rebuild spotatui's own Spotify player (a new audio output or a stuck session).
+  Reconnect,
+  /// Forget the saved Spotify login, then offer to quit.
+  Logout,
   /// Frontend-owned: open the help screen.
   Help,
   /// Frontend-owned: leave the app.
@@ -62,6 +70,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
   ),
   ("device", "device NAME"),
   ("recap", "generate the listening recap"),
+  ("logs", "show this session's log"),
+  ("reload", "read config.yml again (keys, theme, behavior)"),
+  ("reconnect", "rebuild spotatui's own Spotify player"),
+  ("logout", "forget the saved Spotify login"),
   ("help", "show every key"),
   ("quit", "leave spotatui"),
 ];
@@ -145,6 +157,10 @@ pub fn parse_command(input: &str) -> Result<Command, String> {
     "context" => no_arg(Command::Apply(Box::new(Action::JumpToContext))),
     "recap" => no_arg(Command::Apply(Box::new(Action::GenerateRecap))),
     "help" => no_arg(Command::Help),
+    "logs" | "log" => no_arg(Command::Logs),
+    "reload" => no_arg(Command::Reload),
+    "reconnect" => no_arg(Command::Reconnect),
+    "logout" => no_arg(Command::Logout),
     "quit" => no_arg(Command::Quit),
     "seek" => parse_seek(arg).ok_or_else(usage),
     "volume" => parse_volume(arg).ok_or_else(usage),

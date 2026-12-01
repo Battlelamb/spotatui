@@ -1,0 +1,1 @@
+- **`:logs`, `:reload`, `:reconnect` and `:logout`**: read the session log in the app, reload `config.yml` without a restart, rebuild the built-in Spotify player after an audio-output change, and forget the saved Spotify login.

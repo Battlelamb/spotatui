@@ -77,9 +77,95 @@ impl App {
   }
 }
 
+/// The plugin-screen name the log viewer uses; plugins cannot take it, since
+/// their screens are registered under the plugin's own name.
+pub const LOG_SCREEN: &str = "spotatui:logs";
+
+/// The last `max_lines` lines of the newest `max_bytes` of a log, so a long
+/// session never loads a large file.
+pub fn log_tail(text: &[u8], max_lines: usize) -> Vec<String> {
+  let text = String::from_utf8_lossy(text);
+  let mut lines: Vec<String> = text
+    .lines()
+    .rev()
+    .take(max_lines)
+    .map(str::to_string)
+    .collect();
+  lines.reverse();
+  lines
+}
+
+impl App {
+  /// Show the tail of this session's log on a scrollable screen, newest last.
+  pub(crate) fn open_log_viewer(&mut self) {
+    use std::io::{Read, Seek, SeekFrom};
+    const MAX_BYTES: u64 = 256 * 1024;
+    const MAX_LINES: usize = 2000;
+    let path = crate::core::paths::app_log_path();
+    let read = std::fs::File::open(&path).and_then(|mut file| {
+      let length = file.metadata()?.len();
+      file.seek(SeekFrom::Start(length.saturating_sub(MAX_BYTES)))?;
+      let mut bytes = Vec::new();
+      file.take(MAX_BYTES).read_to_end(&mut bytes)?;
+      Ok(bytes)
+    });
+    let theme = self.user_config.theme;
+    let lines = match read {
+      Ok(bytes) => log_tail(&bytes, MAX_LINES)
+        .into_iter()
+        .map(|text| {
+          let fg = if text.contains("][ERROR]") {
+            Some(theme.error_text)
+          } else if text.contains("][WARN]") {
+            Some(theme.hint)
+          } else {
+            None
+          };
+          crate::core::plugin_api::PopupLine {
+            text,
+            fg,
+            bold: false,
+            italic: false,
+          }
+        })
+        .collect(),
+      Err(error) => vec![crate::core::plugin_api::PopupLine {
+        text: format!("{}: {error}", path.display()),
+        fg: Some(theme.error_text),
+        bold: false,
+        italic: false,
+      }],
+    };
+    let title = format!("{} — {}", self.strings().screens.logs_title, path.display());
+    self.plugin_screens.insert(
+      LOG_SCREEN.to_string(),
+      crate::core::plugin_api::PluginScreenContent {
+        title,
+        widgets: vec![crate::core::plugin_api::PluginWidget::new(
+          crate::core::plugin_api::PluginWidgetKind::Paragraph {
+            lines,
+            scroll: true,
+          },
+        )],
+      },
+    );
+    self.open_plugin_screen(LOG_SCREEN.to_string());
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn the_log_tail_keeps_the_newest_lines_in_order() {
+    assert_eq!(
+      log_tail(b"a\nb\nc\n", 2),
+      vec!["b".to_string(), "c".to_string()]
+    );
+    assert_eq!(log_tail(b"only", 5), vec!["only".to_string()]);
+    assert!(log_tail(b"", 5).is_empty());
+  }
 
   // These live here rather than in `core/action/tests.rs` because they must
   // seed the scroll fields to a nonzero value first, and `core/app/` is the

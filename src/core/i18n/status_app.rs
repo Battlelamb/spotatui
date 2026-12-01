@@ -121,6 +121,10 @@ pub struct AppStatusStrings {
   pub move_at_edge: &'static str,
   pub save_queue_empty: &'static str,
   pub save_queue_skipped: &'static str,
+  pub config_reloaded: &'static str,
+  pub config_reload_failed: &'static str,
+  pub reconnect_unavailable: &'static str,
+  pub logged_out: &'static str,
   pub find_unsupported: &'static str,
   pub queued: &'static str,
   pub recap_browser_failed: &'static str,
@@ -277,6 +281,10 @@ pub const EN: AppStatusStrings = AppStatusStrings {
   move_at_edge: "The track cannot move further",
   save_queue_empty: "The queue holds no Spotify tracks to save",
   save_queue_skipped: "{count} track(s) from other sources were left out",
+  config_reloaded: "Reloaded config.yml (streaming settings apply at the next launch)",
+  config_reload_failed: "Could not reload config.yml: {error}",
+  reconnect_unavailable: "Nothing to reconnect: spotatui's own Spotify player is not playing",
+  logged_out: "Logged out of Spotify. The next launch asks you to log in again",
   find_unsupported: "Find works in track lists, album tracks, the queue and recently played",
   queued: "Queued: {name}",
   recap_browser_failed: "Recap saved at {path} (couldn't open browser)",
@@ -437,6 +445,10 @@ pub const ZH_HANS: AppStatusStrings = AppStatusStrings {
   move_at_edge: "歌曲无法再移动",
   save_queue_empty: "队列中没有可保存的 Spotify 歌曲",
   save_queue_skipped: "已略过 {count} 首其他来源的歌曲",
+  config_reloaded: "已重新加载 config.yml（流媒体设置在下次启动时生效）",
+  config_reload_failed: "无法重新加载 config.yml：{error}",
+  reconnect_unavailable: "无需重连：spotatui 自带的 Spotify 播放器未在播放",
+  logged_out: "已退出 Spotify。下次启动时需要重新登录",
   find_unsupported: "查找仅适用于歌曲列表、专辑歌曲、队列和最近播放",
   queued: "已加入队列：{name}",
   recap_browser_failed: "回顾已保存至 {path}（无法打开浏览器）",
@@ -597,6 +609,10 @@ pub const ZH_HANT: AppStatusStrings = AppStatusStrings {
   move_at_edge: "歌曲無法再移動",
   save_queue_empty: "佇列中沒有可儲存的 Spotify 歌曲",
   save_queue_skipped: "已略過 {count} 首其他來源的歌曲",
+  config_reloaded: "已重新載入 config.yml（串流設定在下次啟動時生效）",
+  config_reload_failed: "無法重新載入 config.yml：{error}",
+  reconnect_unavailable: "無需重新連線：spotatui 內建的 Spotify 播放器未在播放",
+  logged_out: "已登出 Spotify。下次啟動時需要重新登入",
   find_unsupported: "尋找僅適用於歌曲清單、專輯歌曲、佇列和最近播放",
   queued: "已加入佇列：{name}",
   recap_browser_failed: "回顧已儲存至 {path}（無法開啟瀏覽器）",
@@ -720,6 +736,9 @@ impl AppStatusStrings {
   }
   pub fn queue_cleared(&self, count: usize) -> String {
     crate::core::i18n::format_template(self.queue_cleared, &[("count", &count.to_string())])
+  }
+  pub fn config_reload_failed(&self, error: &str) -> String {
+    crate::core::i18n::format_template(self.config_reload_failed, &[("error", error)])
   }
   pub fn save_queue_skipped(&self, count: usize) -> String {
     crate::core::i18n::format_template(self.save_queue_skipped, &[("count", &count.to_string())])

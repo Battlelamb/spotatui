@@ -46,6 +46,20 @@ impl App {
       Command::Device(name) => self.transfer_to_device_named(&name),
       Command::SaveQueue(name) => self.save_queue_as_playlist(name),
       Command::Search(text) => return CommandOutcome::Search(text),
+      Command::Logs => self.open_log_viewer(),
+      Command::Reload => self.reload_config(),
+      Command::Reconnect => self.reconnect_native_player(),
+      Command::Logout => {
+        // The file goes now, so quitting at once cannot outrun the pump; the
+        // event drops the live session.
+        #[cfg(feature = "spotify-session")]
+        crate::infra::spotify::credentials::clear_cached_streaming_credentials(
+          &crate::infra::spotify::credentials::get_default_cache_path(),
+        );
+        self.dispatch(IoEvent::ForgetSpotifyLogin);
+        self.set_status_message(self.strings().status.app.logged_out, 10);
+        return CommandOutcome::Quit;
+      }
       Command::Help => return CommandOutcome::Help,
       Command::Quit => return CommandOutcome::Quit,
     }
@@ -77,6 +91,43 @@ impl App {
     if skipped > 0 {
       self.set_status_message(self.strings().status.app.save_queue_skipped(skipped), 5);
     }
+  }
+
+  /// Replace the settings with `config.yml` as it is on disk now. Engine
+  /// settings that only apply at launch keep running as they started.
+  fn reload_config(&mut self) {
+    let mut fresh = crate::core::user_config::UserConfig::new();
+    fresh.path_to_config = self.user_config.path_to_config.clone();
+    match fresh.load_config() {
+      Ok(_) => {
+        self.user_config = fresh;
+        self.refresh_language();
+        self.view.help_menu_model = None;
+        // Keys, theme and labels can all differ: every frontend redraws.
+        for domain in DisplayDomain::ALL {
+          self.display_revisions.bump(domain);
+        }
+        self.set_status_message(self.strings().status.app.config_reloaded, 3);
+      }
+      Err(error) => {
+        let message = self
+          .strings()
+          .status
+          .app
+          .config_reload_failed(&error.to_string());
+        self.set_error_status_message(message, 6);
+      }
+    }
+  }
+
+  /// Rebuild the native Spotify player in place, keeping the device.
+  fn reconnect_native_player(&mut self) {
+    #[cfg(feature = "streaming")]
+    if self.streaming_player.is_some() && self.native_should_drive() {
+      self.force_native_streaming_recovery(false);
+      return;
+    }
+    self.set_status_message(self.strings().status.app.reconnect_unavailable, 4);
   }
 
   /// The known Connect device names, for completion.

@@ -102,6 +102,8 @@ pub enum IoEvent {
   AddTrackToPlaylist(String, String),
   /// Playlist id/URI, track id/URI, position.
   RemoveTrackFromPlaylistAtPosition(String, String, usize),
+  /// Drop the Spotify session and the cached login (`:logout`).
+  ForgetSpotifyLogin,
   /// Playlist id/URI, track URI at `from`, `from`, the position to insert before.
   MovePlaylistItem(String, String, usize, usize),
   GetUser,
@@ -573,6 +575,7 @@ impl Network {
     matches!(
       io_event,
       IoEvent::BeginSpotifyLogin
+        | IoEvent::ForgetSpotifyLogin
         | IoEvent::CompleteSpotifyLogin
         | IoEvent::CancelSpotifyLogin(_)
         | IoEvent::FetchGlobalSongCount
@@ -914,6 +917,11 @@ impl Network {
         if let (Some(pid), Some(tid)) = (ids::playlist_id(&playlist_id), ids::track_id(&track_id)) {
           self.add_track_to_playlist(pid, tid).await;
         }
+      }
+      IoEvent::ForgetSpotifyLogin => {
+        crate::core::auth::forget_spotify_login().await;
+        let message = self.strings().await.status.app.logged_out;
+        self.show_status_message(message.to_string(), 10).await;
       }
       IoEvent::MovePlaylistItem(playlist_id, track_uri, from, before) => {
         if let Some(pid) = ids::playlist_id(&playlist_id) {
