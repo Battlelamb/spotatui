@@ -259,7 +259,7 @@ fn handle_low_press_on_selected_block(app: &mut App) {
   }
 }
 
-fn handle_add_item_to_queue(app: &mut App) {
+fn handle_add_item_to_queue(app: &mut App, next: bool) {
   if let SearchResultBlock::SongSearch = app.view.search_selected_block {
     let track = app.view.search_selected_tracks_index.and_then(|index| {
       app
@@ -269,7 +269,11 @@ fn handle_add_item_to_queue(app: &mut App) {
         .and_then(|tracks| tracks.items.get(index).cloned())
     });
     if let Some(track) = track {
-      app.apply(Action::QueueTrack(track));
+      app.apply(if next {
+        Action::QueueTrackNext(track)
+      } else {
+        Action::QueueTrack(track)
+      });
     }
   }
 }
@@ -689,7 +693,8 @@ pub fn handler(key: Key, app: &mut App) {
       SearchResultBlock::Empty => {}
     },
     Key::Char('r') => handle_recommended_tracks(app),
-    _ if key == app.user_config.keys.add_item_to_queue => handle_add_item_to_queue(app),
+    _ if key == app.user_config.keys.add_item_to_queue => handle_add_item_to_queue(app, false),
+    _ if key == app.user_config.keys.play_next => handle_add_item_to_queue(app, true),
     Key::Char('s') => handle_save_track_event(app),
     _ => {}
   }

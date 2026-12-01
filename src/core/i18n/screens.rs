@@ -14,6 +14,7 @@ pub struct ScreenStrings {
   pub search_playlist: &'static str,
   pub search_liked: &'static str,
   pub search: &'static str,
+  pub command_line: &'static str,
   pub help: &'static str,
   pub settings: &'static str,
   pub type_help: &'static str,
@@ -178,6 +179,7 @@ pub struct ScreenStrings {
   pub shuffle_segment: &'static str,
   pub repeat_segment: &'static str,
   pub party_listeners: &'static str,
+  pub sleep_timer_segment: &'static str,
   pub party_following: &'static str,
   pub status_title: &'static str,
   pub live_elapsed: &'static str,
@@ -287,6 +289,7 @@ pub const EN: ScreenStrings = ScreenStrings {
   search_playlist: "Search Playlist",
   search_liked: "Search Liked Songs",
   search: "Search",
+  command_line: "Command (Tab completes, Enter runs)",
   help: "Help",
   settings: "Settings",
   type_help: "Type ?",
@@ -451,6 +454,7 @@ pub const EN: ScreenStrings = ScreenStrings {
   shuffle_segment: " | Shuffle: {mode}",
   repeat_segment: " | Repeat: {mode}",
   party_listeners: " | Party: {count} listeners",
+  sleep_timer_segment: " | Sleep: {time}",
   party_following: " | Party: following {host}",
   status_title: "Status: {message}",
   live_elapsed: "LIVE • {elapsed}",
@@ -562,6 +566,7 @@ pub const ZH_HANS: ScreenStrings = ScreenStrings {
   search_playlist: "搜索播放列表",
   search_liked: "搜索喜欢的歌曲",
   search: "搜索",
+  command_line: "命令（Tab 补全，Enter 执行）",
   help: "帮助",
   settings: "设置",
   type_help: "按 ?",
@@ -727,6 +732,7 @@ pub const ZH_HANS: ScreenStrings = ScreenStrings {
   shuffle_segment: " | 随机播放：{mode}",
   repeat_segment: " | 循环播放：{mode}",
   party_listeners: " | 一起听：{count} 位听众",
+  sleep_timer_segment: " | 睡眠：{time}",
   party_following: " | 一起听：跟随 {host}",
   status_title: "状态：{message}",
   live_elapsed: "直播 • {elapsed}",
@@ -840,6 +846,7 @@ pub const ZH_HANT: ScreenStrings = ScreenStrings {
   search_playlist: "搜尋播放清單",
   search_liked: "搜尋喜歡的歌曲",
   search: "搜尋",
+  command_line: "命令（Tab 補全，Enter 執行）",
   help: "說明",
   settings: "設定",
   type_help: "按 ?",
@@ -1005,6 +1012,7 @@ pub const ZH_HANT: ScreenStrings = ScreenStrings {
   shuffle_segment: " | 隨機播放：{mode}",
   repeat_segment: " | 循環播放：{mode}",
   party_listeners: " | 一起聽：{count} 位聽眾",
+  sleep_timer_segment: " | 睡眠：{time}",
   party_following: " | 一起聽：跟隨 {host}",
   status_title: "狀態：{message}",
   live_elapsed: "直播 • {elapsed}",
@@ -1219,6 +1227,12 @@ impl ScreenStrings {
   }
   pub fn repeat_segment(&self, mode: &str) -> String {
     crate::core::i18n::format_template(self.repeat_segment, &[("mode", mode)])
+  }
+  /// The playbar's sleep-timer countdown, rounded up to whole seconds.
+  pub fn sleep_timer_segment(&self, remaining: std::time::Duration) -> String {
+    let secs = remaining.as_secs() + u64::from(remaining.subsec_nanos() > 0);
+    let time = format!("{}:{:02}", secs / 60, secs % 60);
+    crate::core::i18n::format_template(self.sleep_timer_segment, &[("time", &time)])
   }
   pub fn party_listeners(&self, count: usize) -> String {
     crate::core::i18n::format_template(self.party_listeners, &[("count", &count.to_string())])

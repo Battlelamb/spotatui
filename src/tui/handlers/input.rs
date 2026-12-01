@@ -70,7 +70,13 @@ pub fn handler(key: Key, app: &mut App) {
       app.view.input_idx += 1;
       app.view.input_cursor_position += compute_character_width(next_c);
     }
+    Key::Tab if app.view.input_context == InputContext::Command => {
+      let line: String = app.view.input.iter().collect();
+      let completed = crate::core::command::complete_command(&line, &app.device_names());
+      set_input(app, &completed);
+    }
     Key::Esc => match app.view.input_context {
+      InputContext::Command => leave_command_line(app),
       InputContext::PlaylistTrackSearch | InputContext::SavedTrackSearch => {
         app.view.input_context = InputContext::GlobalSearch;
         app.set_current_route_state(Some(ActiveBlock::TrackTable), Some(ActiveBlock::TrackTable));
@@ -104,6 +110,10 @@ pub fn handler(key: Key, app: &mut App) {
 }
 
 fn process_input(app: &mut App, input: String) {
+  if app.view.input_context == InputContext::Command {
+    process_command(app, &input);
+    return;
+  }
   if app.view.input_context == InputContext::PlaylistTrackSearch {
     process_playlist_track_search(app, input);
     return;
@@ -138,6 +148,54 @@ fn process_input(app: &mut App, input: String) {
     Some(ActiveBlock::SearchResultBlock),
     Some(ActiveBlock::SearchResultBlock),
   );
+}
+
+/// Replace the input line and put the cursor at its end.
+fn set_input(app: &mut App, text: &str) {
+  app.view.input = text.chars().collect();
+  app.view.input_idx = app.view.input.len();
+  app.view.input_cursor_position = UnicodeWidthStr::width(text).try_into().unwrap_or(u16::MAX);
+}
+
+/// Leave the command line for the block it was opened from.
+fn leave_command_line(app: &mut App) {
+  app.view.input_context = InputContext::GlobalSearch;
+  app.view.input.clear();
+  app.view.input_idx = 0;
+  app.view.input_cursor_position = 0;
+  let (active, hovered) = app
+    .view
+    .command_return
+    .take()
+    .unwrap_or((ActiveBlock::Empty, ActiveBlock::Library));
+  app.set_current_route_state(Some(active), Some(hovered));
+}
+
+fn process_command(app: &mut App, input: &str) {
+  use crate::core::app::CommandOutcome;
+  leave_command_line(app);
+  match app.run_command(input) {
+    CommandOutcome::Done => {}
+    CommandOutcome::Search(text) => {
+      if super::open_global_search(app) {
+        process_input(app, text);
+      }
+    }
+    CommandOutcome::Help => super::help_menu::open(app),
+    CommandOutcome::Quit => app.push_navigation_stack(RouteId::ExitPrompt, ActiveBlock::ExitPrompt),
+  }
+}
+
+/// Open the `:` command line over the current block; Esc or Enter returns there.
+pub(super) fn open_command_line(app: &mut App) {
+  if app.get_current_route().id == RouteId::Error {
+    app.clear_api_error();
+  }
+  let route = app.get_current_route();
+  app.view.command_return = Some((route.active_block, route.hovered_block));
+  app.view.input_context = InputContext::Command;
+  set_input(app, "");
+  app.set_current_route_state(Some(ActiveBlock::Input), Some(ActiveBlock::Input));
 }
 
 fn process_playlist_track_search(app: &mut App, input: String) {
@@ -797,5 +855,46 @@ mod tests {
       let (_, matched) = spotify_resource_id(URL_BASE, playlist_url, "/", "album");
       assert!(!matched);
     }
+  }
+
+  fn type_line(app: &mut App, text: &str) {
+    for c in text.chars() {
+      handler(Key::Char(c), app);
+    }
+  }
+
+  #[test]
+  fn the_command_line_runs_a_command_and_returns_to_the_block_it_left() {
+    let mut app = App::default();
+    app.set_current_route_state(Some(ActiveBlock::TrackTable), Some(ActiveBlock::TrackTable));
+    open_command_line(&mut app);
+    assert_eq!(app.view.input_context, InputContext::Command);
+
+    type_line(&mut app, "sleep 20");
+    handler(Key::Enter, &mut app);
+
+    assert!(app.sleep_timer_remaining().is_some());
+    assert_eq!(app.view.input_context, InputContext::GlobalSearch);
+    assert!(app.view.input.is_empty());
+    assert_eq!(
+      app.get_current_route().active_block,
+      ActiveBlock::TrackTable
+    );
+  }
+
+  #[test]
+  fn tab_completes_and_esc_leaves_the_command_line_untouched() {
+    let mut app = App::default();
+    app.set_current_route_state(Some(ActiveBlock::Empty), Some(ActiveBlock::Library));
+    open_command_line(&mut app);
+    type_line(&mut app, "sl");
+    handler(Key::Tab, &mut app);
+    assert_eq!(app.view.input.iter().collect::<String>(), "sleep ");
+    assert_eq!(app.view.input_idx, 6);
+
+    handler(Key::Esc, &mut app);
+
+    assert!(app.sleep_timer_remaining().is_none());
+    assert_eq!(app.get_current_route().hovered_block, ActiveBlock::Library);
   }
 }

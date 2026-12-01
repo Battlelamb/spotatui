@@ -928,6 +928,39 @@ fn every_typed_message_fills_its_placeholders_and_preserves_all_arguments() {
       ["SENTINEL_NAME_中"]
     );
     check!(
+      "status_app.sleep_timer_set",
+      strings.status.app.sleep_timer_set(9102),
+      ["9102"]
+    );
+    check!("status_app.unmuted", strings.status.app.unmuted(77), ["77"]);
+    check!(
+      "status_app.queued_next",
+      strings.status.app.queued_next("SENTINEL_NAME_中"),
+      ["SENTINEL_NAME_中"]
+    );
+    check!(
+      "status_app.queue_cleared",
+      strings.status.app.queue_cleared(9103),
+      ["9103"]
+    );
+    check!(
+      "status_app.device_not_found",
+      strings.status.app.device_not_found("SENTINEL_NAME_中"),
+      ["SENTINEL_NAME_中"]
+    );
+    check!(
+      "status_app.link_unrecognised",
+      strings.status.app.link_unrecognised("SENTINEL_LINK_中"),
+      ["SENTINEL_LINK_中"]
+    );
+    check!(
+      "screens.sleep_timer_segment",
+      strings
+        .screens
+        .sleep_timer_segment(std::time::Duration::from_millis(754_500)),
+      ["12:35"]
+    );
+    check!(
       "status_app.recap_browser_failed",
       strings.status.app.recap_browser_failed("SENTINEL_PATH_中"),
       ["SENTINEL_PATH_中"]

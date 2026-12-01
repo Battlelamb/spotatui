@@ -4153,3 +4153,77 @@ fn a_failed_pin_action_rolls_back_and_reports_the_error() {
   assert!(app.api_error().contains("Failed to save state"));
   assert_eq!(app.get_current_route().id, RouteId::Error);
 }
+
+// --- parity: play next, clear, mute, stop ---
+
+#[test]
+fn queue_track_next_inserts_at_the_head_of_the_native_queue() {
+  let (mut app, rx) = app_with_three_queued();
+
+  app.apply(Action::QueueTrackNext(queued("spotify:track:n", "N")));
+
+  assert_eq!(queue_names(&app), ["N", "A", "B", "C"]);
+  assert_eq!(app.status_message(), Some("Plays next: N"));
+  assert!(rx.try_recv().is_err(), "nothing goes to the Web API queue");
+}
+
+#[test]
+fn queue_track_next_on_an_external_device_appends_and_says_so() {
+  let (mut app, rx) = app_with_channel();
+  app.current_playback_context = Some(playback_context(true, false));
+
+  app.apply(Action::QueueTrackNext(track(
+    "0000000000000000000001",
+    "One",
+  )));
+
+  assert!(app.native_queue.is_empty());
+  assert!(matches!(rx.try_recv(), Ok(IoEvent::AddItemToQueue(_))));
+  assert_eq!(
+    app.status_message(),
+    Some(app.strings().status.app.play_next_external)
+  );
+}
+
+#[test]
+fn clear_queue_reports_how_many_tracks_it_dropped() {
+  let (mut app, _rx) = app_with_three_queued();
+  app.apply(Action::ClearQueue);
+  assert_eq!(app.status_message(), Some("Cleared 3 queued track(s)"));
+
+  app.apply(Action::ClearQueue);
+  assert_eq!(app.status_message(), Some("The queue is already empty"));
+}
+
+#[test]
+fn toggle_mute_remembers_and_restores_the_volume() {
+  let (mut app, _rx) = app_with_channel();
+  app.apply(Action::SetVolume(80));
+
+  app.apply(Action::ToggleMute);
+  assert_eq!(app.desired_volume(), 0);
+
+  app.apply(Action::ToggleMute);
+  assert_eq!(app.desired_volume(), 80);
+  assert_eq!(app.status_message(), Some("Volume restored to 80%"));
+}
+
+#[test]
+fn toggle_mute_at_zero_without_a_remembered_volume_unmutes_to_half() {
+  let (mut app, _rx) = app_with_channel();
+  app.apply(Action::SetVolume(0));
+
+  app.apply(Action::ToggleMute);
+
+  assert_eq!(app.desired_volume(), 50);
+}
+
+#[test]
+fn stop_with_nothing_playing_says_so_and_dispatches_nothing() {
+  let mut app = App::default();
+  app.apply(Action::Stop);
+  assert_eq!(
+    app.status_message(),
+    Some(app.strings().status.app.nothing_playing)
+  );
+}

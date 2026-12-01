@@ -171,6 +171,8 @@ impl Default for App {
       status_message: None,
       status_message_expires_at: None,
       status_message_is_error: false,
+      sleep_timer: None,
+      volume_before_mute: None,
       party_status: PartyStatus::default(),
       party_session: None,
       pending_track_table_selection: None,

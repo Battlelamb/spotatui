@@ -748,7 +748,7 @@ fn render_playbar_template(app: &App, source: bool, values: &[&str]) -> String {
       app.strings().screens.playbar_status,
     )
   };
-  if configured == default {
+  let mut rendered = if configured == default {
     let named: Vec<_> = FORMAT_KEYS
       .iter()
       .copied()
@@ -759,7 +759,12 @@ fn render_playbar_template(app: &App, source: bool, values: &[&str]) -> String {
     rendered
   } else {
     configured.render(values)
+  };
+  // Outside the template so a custom template cannot hide a running timer.
+  if let Some(remaining) = app.sleep_timer_remaining() {
+    rendered.push_str(&app.strings().screens.sleep_timer_segment(remaining));
   }
+  rendered
 }
 
 fn draw_playbar_controls(f: &mut Frame<'_>, app: &App, controls_area: Rect) {

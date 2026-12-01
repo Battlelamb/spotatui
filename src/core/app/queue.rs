@@ -31,6 +31,17 @@ impl App {
   /// else is pushed onto [`Self::native_queue`]. Returns whether the track was
   /// queued locally or the external queue request was dispatched.
   pub fn add_track_to_native_queue(&mut self, track: TrackInfo) -> bool {
+    self.insert_into_native_queue(track, false)
+  }
+
+  /// [`Self::add_track_to_native_queue`], but at the head so it plays next.
+  /// An external Connect device's Web API queue only appends, so there the
+  /// track goes to the end and the status message says so.
+  pub fn add_track_to_native_queue_next(&mut self, track: TrackInfo) -> bool {
+    self.insert_into_native_queue(track, true)
+  }
+
+  fn insert_into_native_queue(&mut self, track: TrackInfo, next: bool) -> bool {
     // Music keeps its own queue, which spotatui can't reach.
     if self.apple_music_owns_playback() {
       self.set_status_message(self.strings().status.app.music_cannot_queue, 4);
@@ -55,7 +66,11 @@ impl App {
       crate::core::queue::QueueItemSource::Spotify
     ) && self.spotify_external_device_active()
     {
-      return self.try_dispatch(IoEvent::AddItemToQueue(uri));
+      let sent = self.try_dispatch(IoEvent::AddItemToQueue(uri));
+      if sent && next {
+        self.set_status_message(self.strings().status.app.play_next_external, 4);
+      }
+      return sent;
     }
     // Soloist reports no track end, so nothing would take over after its current track.
     if self.soloist_is_target() {
@@ -63,14 +78,20 @@ impl App {
       return false;
     }
     let name = track.display_name(self.strings()).to_owned();
-    self.native_queue.push(track);
+    if next {
+      self.native_queue.insert(0, track);
+      info!("queued {uri} at the head of the native queue");
+      self.set_status_message(self.strings().status.app.queued_next(&name), 3);
+    } else {
+      self.native_queue.push(track);
+      info!(
+        "queued {uri} at position {} of the native queue",
+        self.native_queue.len()
+      );
+      self.set_status_message(self.strings().status.app.queued(&name), 3);
+    }
     #[cfg(feature = "ai-dj")]
     self.dj.reset_refill_backoff();
-    info!(
-      "queued {uri} at position {} of the native queue",
-      self.native_queue.len()
-    );
-    self.set_status_message(self.strings().status.app.queued(&name), 3);
     // Keep the Spotify mirror queue ([`Self::queue`]) current while a native
     // Spotify context is playing: it is the snapshot source for the resume
     // target when this newly-queued item later suspends the context.
@@ -149,7 +170,13 @@ impl App {
 
   /// Empty the native queue; the playing slot and a suspended context stay.
   pub(crate) fn clear_native_queue(&mut self) {
+    let cleared = self.native_queue.len();
     self.native_queue.clear();
+    if cleared == 0 {
+      self.set_status_message(self.strings().status.app.queue_already_empty, 3);
+    } else {
+      self.set_status_message(self.strings().status.app.queue_cleared(cleared), 3);
+    }
     #[cfg(feature = "ai-dj")]
     self.dj.reset_refill_backoff();
   }

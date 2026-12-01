@@ -24,6 +24,11 @@ pub fn handler(key: Key, app: &mut App) {
       app.view.queue_selected_index = row_count(app) - 1;
     }
     k if k == app.user_config.keys.remove_from_queue => remove_selected(app),
+    // Shift+X empties the queue, the plural of the remove key's default `x`.
+    Key::Char('X') => {
+      app.apply(Action::ClearQueue);
+      app.view.queue_selected_index = 0;
+    }
     Key::Enter => play_selected(app),
     _ => {}
   }

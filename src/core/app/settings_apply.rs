@@ -815,6 +815,55 @@ impl App {
             }
           }
         }
+        "keys.play_next" => {
+          if let SettingValue::Key(v) = &setting.value {
+            if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {
+              self.user_config.keys.play_next = key;
+            }
+          }
+        }
+        "keys.toggle_mute" => {
+          if let SettingValue::Key(v) = &setting.value {
+            if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {
+              self.user_config.keys.toggle_mute = key;
+            }
+          }
+        }
+        "keys.stop_playback" => {
+          if let SettingValue::Key(v) = &setting.value {
+            if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {
+              self.user_config.keys.stop_playback = key;
+            }
+          }
+        }
+        "keys.sleep_timer" => {
+          if let SettingValue::Key(v) = &setting.value {
+            if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {
+              self.user_config.keys.sleep_timer = key;
+            }
+          }
+        }
+        "keys.jump_to_playing_track" => {
+          if let SettingValue::Key(v) = &setting.value {
+            if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {
+              self.user_config.keys.jump_to_playing_track = key;
+            }
+          }
+        }
+        "keys.open_link_from_clipboard" => {
+          if let SettingValue::Key(v) = &setting.value {
+            if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {
+              self.user_config.keys.open_link_from_clipboard = key;
+            }
+          }
+        }
+        "keys.command_prompt" => {
+          if let SettingValue::Key(v) = &setting.value {
+            if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {
+              self.user_config.keys.command_prompt = key;
+            }
+          }
+        }
         "keys.copy_song_url" => {
           if let SettingValue::Key(v) = &setting.value {
             if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {

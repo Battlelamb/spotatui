@@ -67,6 +67,13 @@ key and its default from `UserConfig::new`. The five AI DJ keys live in the
 | Like / save track | `F` | `like_track` |
 | Pin / unpin a Spotify sidebar playlist | `t` | `pin_playlist` |
 | Generate recap | `R` | `generate_recap` |
+| Play the hovered track next (head of the queue) | `Z` | `play_next` |
+| Mute / unmute (restores the volume from before the mute) | `_` | `toggle_mute` |
+| Stop (pause and rewind to the start) | `Ctrl-x` | `stop_playback` |
+| Cycle the sleep timer: 15, 30, 45, 60, 90 minutes, off | `Alt-t` | `sleep_timer` |
+| Move the track list cursor to the playing track | `.` | `jump_to_playing_track` |
+| Open the Spotify link or URI in the clipboard | `O` | `open_link_from_clipboard` |
+| Open the `:` command line | `:` | `command_prompt` |
 
 Change the pin key in **Settings → Keybindings → Pin / Unpin Playlist** or with
 `keybindings.pin_playlist` in `config.yml`. Settings refuses a key already used
@@ -79,6 +86,34 @@ to use both actions.
 Like other named actions, `pin_playlist` reserves its configured key against
 `plugin_commands`. A plugin command on `t` is skipped with a warning while `t`
 is the pin key; rebind either action to avoid the collision.
+
+### Command line
+
+`:` opens a command line in the search box. Tab completes the command and
+its argument, Enter runs it, and Esc closes it. Commands:
+
+| Command | Does |
+|---|---|
+| `play`, `pause`, `toggle` (`pp`), `stop`, `next`, `previous` (`prev`) | Transport |
+| `seek 1:30`, `seek 45`, `seek +10`, `seek -5s`, `seek +2m` | Absolute or relative seek |
+| `volume 40`, `volume +5`, `volume -10` (`vol`), `mute` | Volume |
+| `shuffle [on\|off]`, `repeat [off\|context\|track]` (`loop`) | Modes; no argument toggles or cycles |
+| `like` (`save`) | Save or unsave the playing item |
+| `queue`, `clear` | Open or clear the queue |
+| `search TEXT` | Search the active source |
+| `open LINK` | Open a Spotify link or URI |
+| `sleep 30`, `sleep off`, `sleep` | Set, cancel or cycle the sleep timer |
+| `jump`, `album`, `artist`, `context` | Go to the playing track, album, artist or context |
+| `focus queue\|lyrics\|devices\|settings\|help\|recent\|party\|visualizer\|mini\|home` (`goto`) | Open a screen |
+| `source spotify\|local\|subsonic\|radio\|youtube\|qobuz` | Switch the browse source |
+| `device NAME` | Play on the first device whose name starts with NAME |
+| `recap`, `help`, `quit` (`q`) | Recap, the key list, leave (asks first) |
+
+### Sleep timer
+
+`Alt-t` steps the timer through 15, 30, 45, 60 and 90 minutes, then off. The
+playbar shows the time left, and playback pauses when it runs out. The timer
+lives only while the app runs: a restart starts without one.
 
 ### Now playing panel
 
@@ -115,8 +150,9 @@ arrow key also moves the focus, and `Alt-Shift` with an arrow key swaps panes. S
 
 A few keys in the help menu are fixed and have no config name: the sort menu
 (`,`), the visualizer style picker (`V`), list jumps `H` / `M` / `L`, the
-layout keys (`{` / `}`, `(` / `)`, `|`), `s` (save the selected track), and
-`w` (add a track to a playlist). They cannot be rebound from
+layout keys (`{` / `}`, `(` / `)`, `|`), `s` (save the selected track),
+`w` (add a track to a playlist), `^` (seek to the start of the track) and
+`X` on the Queue screen (clear the whole queue). They cannot be rebound from
 `config.yml`.
 
 ## Customizing Keybindings
@@ -135,7 +171,7 @@ keybindings:
 
 Every row in the tables above is a `keybindings:` entry: the config key names
 the action and the value is its new default. Use the tables as the full list of
-rebindable names — 40 actions, the 14 pane keys and the five AI DJ keys below.
+rebindable names — 47 actions, the 14 pane keys and the five AI DJ keys below.
 
 ### Key Format
 

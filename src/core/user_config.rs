@@ -683,6 +683,13 @@ pub struct KeyBindingsString {
   like_track: Option<String>,
   pin_playlist: Option<String>,
   generate_recap: Option<String>,
+  play_next: Option<String>,
+  toggle_mute: Option<String>,
+  stop_playback: Option<String>,
+  sleep_timer: Option<String>,
+  jump_to_playing_track: Option<String>,
+  open_link_from_clipboard: Option<String>,
+  command_prompt: Option<String>,
   detach_pane: Option<String>,
   close_pane: Option<String>,
   focus_pane_left: Option<String>,
@@ -759,6 +766,13 @@ pub struct KeyBindings {
   pub like_track: Key,
   pub pin_playlist: Key,
   pub generate_recap: Key,
+  pub play_next: Key,
+  pub toggle_mute: Key,
+  pub stop_playback: Key,
+  pub sleep_timer: Key,
+  pub jump_to_playing_track: Key,
+  pub open_link_from_clipboard: Key,
+  pub command_prompt: Key,
   pub detach_pane: Key,
   pub close_pane: Key,
   pub focus_pane_left: Key,
@@ -1463,6 +1477,13 @@ impl UserConfig {
         like_track: Key::Char('F'),
         pin_playlist: Key::Char('t'),
         generate_recap: Key::Char('R'),
+        play_next: Key::Char('Z'),
+        toggle_mute: Key::Char('_'),
+        stop_playback: Key::Ctrl('x'),
+        sleep_timer: Key::Alt('t'),
+        jump_to_playing_track: Key::Char('.'),
+        open_link_from_clipboard: Key::Char('O'),
+        command_prompt: Key::Char(':'),
         detach_pane: Key::Alt('d'),
         close_pane: Key::Alt('x'),
         focus_pane_left: Key::Alt('h'),
@@ -1695,6 +1716,13 @@ impl UserConfig {
     to_keys!(like_track);
     to_keys!(pin_playlist);
     to_keys!(generate_recap);
+    to_keys!(play_next);
+    to_keys!(toggle_mute);
+    to_keys!(stop_playback);
+    to_keys!(sleep_timer);
+    to_keys!(jump_to_playing_track);
+    to_keys!(open_link_from_clipboard);
+    to_keys!(command_prompt);
     to_keys!(detach_pane);
     to_keys!(close_pane);
     to_keys!(focus_pane_left);
@@ -2479,6 +2507,13 @@ impl UserConfig {
       k.like_track,
       k.pin_playlist,
       k.generate_recap,
+      k.play_next,
+      k.toggle_mute,
+      k.stop_playback,
+      k.sleep_timer,
+      k.jump_to_playing_track,
+      k.open_link_from_clipboard,
+      k.command_prompt,
       k.detach_pane,
       k.close_pane,
       k.focus_pane_left,
@@ -2828,6 +2863,13 @@ impl UserConfig {
       like_track: Some(key_to_config_string(self.keys.like_track)),
       pin_playlist: Some(key_to_config_string(self.keys.pin_playlist)),
       generate_recap: Some(key_to_config_string(self.keys.generate_recap)),
+      play_next: Some(key_to_config_string(self.keys.play_next)),
+      toggle_mute: Some(key_to_config_string(self.keys.toggle_mute)),
+      stop_playback: Some(key_to_config_string(self.keys.stop_playback)),
+      sleep_timer: Some(key_to_config_string(self.keys.sleep_timer)),
+      jump_to_playing_track: Some(key_to_config_string(self.keys.jump_to_playing_track)),
+      open_link_from_clipboard: Some(key_to_config_string(self.keys.open_link_from_clipboard)),
+      command_prompt: Some(key_to_config_string(self.keys.command_prompt)),
       detach_pane: Some(key_to_config_string(self.keys.detach_pane)),
       close_pane: Some(key_to_config_string(self.keys.close_pane)),
       focus_pane_left: Some(key_to_config_string(self.keys.focus_pane_left)),

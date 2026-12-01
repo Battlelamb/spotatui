@@ -140,6 +140,38 @@ impl App {
     }
   }
 
+  /// Mute, remembering the volume, or restore it. A volume of 0 reached any
+  /// other way unmutes to 50%, the GUI's unmute default.
+  pub(crate) fn toggle_mute(&mut self) {
+    const UNMUTE_FALLBACK: u8 = 50;
+    let current = self.desired_volume().min(100) as u8;
+    if current > 0 {
+      self.volume_before_mute = Some(current);
+      self.set_volume_percent(0);
+      self.set_status_message(self.strings().status.app.muted, 2);
+    } else {
+      let restore = self
+        .volume_before_mute
+        .take()
+        .filter(|volume| *volume > 0)
+        .unwrap_or(UNMUTE_FALLBACK);
+      self.set_volume_percent(restore);
+      self.set_status_message(self.strings().status.app.unmuted(restore), 2);
+    }
+  }
+
+  /// Pause and rewind to the start of the track; the rewind is skipped when
+  /// nothing plays, so there is one status message, not two.
+  pub(crate) fn stop_playback(&mut self) {
+    if self.playback_owner() == PlaybackOwner::None {
+      self.set_status_message(self.strings().status.app.nothing_playing, 4);
+      return;
+    }
+    self.apply(crate::core::action::Action::Pause);
+    self.seek_to(0);
+    self.set_status_message(self.strings().status.app.stopped, 2);
+  }
+
   /// Bump volume up. Uses `desired_volume()` as the base so rapid presses
   /// don't accidentally calculate from a stale API value.
   pub fn increase_volume(&mut self) {

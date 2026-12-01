@@ -100,6 +100,7 @@ use std::sync::mpsc::channel;
 mod album_theme;
 mod apple_music;
 mod audio_analysis;
+mod command;
 mod construction;
 mod discover;
 mod display_revisions;
@@ -138,6 +139,7 @@ mod session;
 mod settings_apply;
 mod settings_schema;
 mod shuffle_repeat;
+mod sleep_timer;
 #[cfg(feature = "soloist")]
 mod soloist;
 mod status;
@@ -153,6 +155,7 @@ mod welcome;
 mod test_support;
 
 pub use audio_analysis::*;
+pub use command::*;
 pub use discover::*;
 pub use display_revisions::*;
 pub use friends::*;
@@ -176,6 +179,7 @@ pub use scrollable_pages::*;
 pub use seek::*;
 pub use session::*;
 pub use settings_schema::*;
+pub use sleep_timer::*;
 pub use status::*;
 pub use view::*;
 
@@ -520,6 +524,12 @@ pub struct App {
   status_message_expires_at: Option<Instant>,
   /// True when the current status message is an error (blocks normal message overwrites)
   status_message_is_error: bool,
+  /// The running sleep timer. Runtime-only: a restart starts with none.
+  sleep_timer: Option<SleepTimer>,
+  /// The volume [`Action::ToggleMute`] restores; `Some` only while muted by it.
+  ///
+  /// [`Action::ToggleMute`]: crate::core::action::Action::ToggleMute
+  volume_before_mute: Option<u8>,
   /// Listening party status
   party_status: PartyStatus,
   /// Active listening party session data

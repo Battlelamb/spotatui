@@ -128,7 +128,8 @@ pub fn handler(key: Key, app: &mut App) {
     Key::Char('r') => {
       handle_recommended_tracks(app);
     }
-    _ if key == app.user_config.keys.add_item_to_queue => on_queue(app),
+    _ if key == app.user_config.keys.add_item_to_queue => on_queue(app, false),
+    _ if key == app.user_config.keys.play_next => on_queue(app, true),
     // Open sort menu
     Key::Char(',') => {
       super::sort_menu::open_sort_menu(app, crate::core::sort::SortContext::PlaylistTracks);
@@ -338,7 +339,7 @@ fn on_enter(app: &mut App) {
   };
 }
 
-fn on_queue(app: &mut App) {
+fn on_queue(app: &mut App, next: bool) {
   // Every context except AlbumSearch holds full `TrackInfo` rows, so the queue
   // action collapses to one path: clone the selected row and hand it to the
   // native cross-source queue, which routes by URI scheme (Spotify tracks on an
@@ -354,7 +355,11 @@ fn on_queue(app: &mut App) {
     .get(app.view.track_table_index)
     .cloned()
   {
-    app.apply(Action::QueueTrack(track));
+    app.apply(if next {
+      Action::QueueTrackNext(track)
+    } else {
+      Action::QueueTrack(track)
+    });
   }
 }
 
@@ -568,7 +573,7 @@ mod tests {
       .cloned()
       .collect();
 
-    on_queue(&mut app);
+    on_queue(&mut app, false);
 
     // With no external Spotify device active, the track lands in the native
     // queue and no Web-API AddItemToQueue is dispatched.
@@ -600,7 +605,7 @@ mod tests {
     // build, so `z` keeps today's Web-API queue behavior.
     app.current_playback_context = Some(external_spotify_context());
 
-    on_queue(&mut app);
+    on_queue(&mut app, false);
 
     match rx.recv().unwrap() {
       IoEvent::AddItemToQueue(uri) => {

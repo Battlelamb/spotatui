@@ -73,6 +73,15 @@ pub enum Action {
   SeekForward,
   /// Seek backwards by the user's configured seek step.
   SeekBackward,
+  /// Pause and rewind to the start of the current track (ncspot's "stop").
+  Stop,
+  /// Mute, remembering the volume, or restore the remembered volume.
+  ToggleMute,
+  /// Pause playback after this many minutes, or cancel a running timer with
+  /// `None`. Runtime-only, never persisted.
+  SetSleepTimer(Option<u32>),
+  /// Step the sleep timer through off, 15, 30, 45, 60 and 90 minutes.
+  CycleSleepTimer,
   /// Set the volume to an absolute percentage (0-100).
   SetVolume(u8),
   /// Raise the volume by the user's configured increment.
@@ -122,6 +131,8 @@ pub enum Action {
   /// Add one track to the native cross-source queue (the queue key). Distinct
   /// from [`Action::AddToQueue`], the Spotify Web API queue.
   QueueTrack(TrackInfo),
+  /// Insert one track at the head of the native queue so it plays next.
+  QueueTrackNext(TrackInfo),
   /// Jump to one native-queue item, addressed by URI with the 0-based position
   /// as the tie-breaker for duplicates.
   PlayQueueItem {
@@ -292,6 +303,13 @@ pub enum Action {
   /// Open the context (album/artist/playlist) that playback runs in;
   /// resolved through the ownership order at apply time.
   JumpToContext,
+  /// Move the track-table cursor to the row playing now; a status message
+  /// when the playing track is not in the open table.
+  JumpToPlayingTrack,
+  /// Open a Spotify URI or `open.spotify.com` link: a track opens its album,
+  /// an episode plays, an album/artist/playlist/show opens its page. An
+  /// unrecognised link answers with a status message.
+  OpenSpotifyLink(String),
   /// Copy a share URL for the item playing now to the clipboard; a silent
   /// no-op without playback or a clipboard.
   CopyUrl(CopyTarget),

@@ -1,0 +1,1 @@
+- **A `:` command line in the terminal app**: type `seek 1:30`, `volume +5`, `sleep 30`, `focus queue`, `device kitchen`, `search …` and more; Tab completes commands, screens, sources and device names. See [Keybindings](docs/keybindings.md#command-line).

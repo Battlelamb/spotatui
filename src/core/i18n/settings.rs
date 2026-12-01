@@ -229,6 +229,20 @@ pub struct SettingsStrings {
   pub keys_pin_playlist_description: &'static str,
   pub keys_generate_recap_name: &'static str,
   pub keys_generate_recap_description: &'static str,
+  pub keys_play_next_name: &'static str,
+  pub keys_play_next_description: &'static str,
+  pub keys_toggle_mute_name: &'static str,
+  pub keys_toggle_mute_description: &'static str,
+  pub keys_stop_playback_name: &'static str,
+  pub keys_stop_playback_description: &'static str,
+  pub keys_sleep_timer_name: &'static str,
+  pub keys_sleep_timer_description: &'static str,
+  pub keys_jump_to_playing_track_name: &'static str,
+  pub keys_jump_to_playing_track_description: &'static str,
+  pub keys_open_link_from_clipboard_name: &'static str,
+  pub keys_open_link_from_clipboard_description: &'static str,
+  pub keys_command_prompt_name: &'static str,
+  pub keys_command_prompt_description: &'static str,
   pub keys_copy_song_url_name: &'static str,
   pub keys_copy_song_url_description: &'static str,
   pub keys_copy_album_url_name: &'static str,
@@ -793,6 +807,31 @@ impl SettingsStrings {
       "keys.generate_recap" => (
         self.keys_generate_recap_name,
         self.keys_generate_recap_description,
+      ),
+      "keys.play_next" => (self.keys_play_next_name, self.keys_play_next_description),
+      "keys.toggle_mute" => (
+        self.keys_toggle_mute_name,
+        self.keys_toggle_mute_description,
+      ),
+      "keys.stop_playback" => (
+        self.keys_stop_playback_name,
+        self.keys_stop_playback_description,
+      ),
+      "keys.sleep_timer" => (
+        self.keys_sleep_timer_name,
+        self.keys_sleep_timer_description,
+      ),
+      "keys.jump_to_playing_track" => (
+        self.keys_jump_to_playing_track_name,
+        self.keys_jump_to_playing_track_description,
+      ),
+      "keys.open_link_from_clipboard" => (
+        self.keys_open_link_from_clipboard_name,
+        self.keys_open_link_from_clipboard_description,
+      ),
+      "keys.command_prompt" => (
+        self.keys_command_prompt_name,
+        self.keys_command_prompt_description,
       ),
       "keys.copy_song_url" => (
         self.keys_copy_song_url_name,

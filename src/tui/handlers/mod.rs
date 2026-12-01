@@ -312,6 +312,27 @@ pub fn handle_app(key: Key, app: &mut App) {
     _ if key == app.user_config.keys.shuffle => {
       app.apply(Action::ToggleShuffle);
     }
+    _ if key == app.user_config.keys.stop_playback && !is_input_mode(app) => {
+      app.apply(Action::Stop);
+    }
+    _ if key == app.user_config.keys.toggle_mute && !is_input_mode(app) => {
+      app.apply(Action::ToggleMute);
+    }
+    _ if key == app.user_config.keys.sleep_timer && !is_input_mode(app) => {
+      app.apply(Action::CycleSleepTimer);
+    }
+    _ if key == app.user_config.keys.jump_to_playing_track && !is_input_mode(app) => {
+      app.apply(Action::JumpToPlayingTrack);
+    }
+    _ if key == app.user_config.keys.open_link_from_clipboard && !is_input_mode(app) => {
+      open_link_from_clipboard(app);
+    }
+    _ if key == app.user_config.keys.command_prompt && !is_input_mode(app) => {
+      input::open_command_line(app);
+    }
+    Key::Char('^') if !is_input_mode(app) => {
+      app.apply(Action::SeekTo(0));
+    }
     _ if key == app.user_config.keys.repeat => {
       app.apply(Action::CycleRepeat);
     }
@@ -520,6 +541,21 @@ fn copy_url(app: &mut App, copy: Action) {
     PlaybackOwner::AppleMusic | PlaybackOwner::Queue | PlaybackOwner::Decoded => {
       app.set_status_message(app.strings().status.app.copy_needs_spotify, 4)
     }
+  }
+}
+
+/// Read the clipboard here, at the frontend edge, so the core only sees text.
+fn open_link_from_clipboard(app: &mut App) {
+  #[cfg(not(target_os = "android"))]
+  let text = app.clipboard.as_mut().map(|clipboard| clipboard.get_text());
+  #[cfg(target_os = "android")]
+  let text: Option<Result<String, ()>> = None;
+  match text {
+    None => app.set_status_message(app.strings().status.app.clipboard_unavailable, 4),
+    Some(Ok(text)) if !text.trim().is_empty() => {
+      app.apply(Action::OpenSpotifyLink(text));
+    }
+    Some(_) => app.set_status_message(app.strings().status.app.clipboard_empty, 4),
   }
 }
 

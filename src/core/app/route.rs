@@ -124,6 +124,8 @@ pub enum InputContext {
   GlobalSearch,
   SavedTrackSearch,
   PlaylistTrackSearch,
+  /// The `:` command line.
+  Command,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -537,6 +539,61 @@ impl App {
     }
   }
 
+  /// Move the track-table cursor to the playing row, by URI. Only the rows
+  /// already loaded are searched.
+  pub(crate) fn jump_to_playing_track(&mut self) {
+    let playing = crate::infra::media_metadata::current_playback_snapshot(self)
+      .and_then(|snapshot| snapshot.item_uri);
+    let Some(playing) = playing else {
+      self.set_status_message(self.strings().status.app.nothing_playing, 4);
+      return;
+    };
+    let row = self
+      .track_table
+      .tracks
+      .iter()
+      .position(|track| track.uri.as_deref() == Some(playing.as_str()));
+    match row {
+      Some(row) => {
+        self.view.track_table_index = row;
+        self.set_current_route_state(Some(ActiveBlock::TrackTable), Some(ActiveBlock::TrackTable));
+      }
+      None => self.set_status_message(self.strings().status.app.playing_track_not_listed, 4),
+    }
+  }
+
+  /// Open a Spotify URI or `open.spotify.com` link. See
+  /// [`crate::core::action::Action::OpenSpotifyLink`].
+  pub(crate) fn open_spotify_link(&mut self, link: &str) {
+    use crate::core::action::{Action, OpenTarget};
+    let Some((kind, id)) = parse_spotify_link(link) else {
+      let shown: String = link.trim().chars().take(60).collect();
+      self.set_status_message(self.strings().status.app.link_unrecognised(&shown), 4);
+      return;
+    };
+    let target = match kind {
+      SpotifyLinkKind::Track => OpenTarget::TrackAlbum(id),
+      SpotifyLinkKind::Album => OpenTarget::Album {
+        id,
+        from_search: false,
+      },
+      SpotifyLinkKind::Artist => OpenTarget::Artist {
+        id,
+        name: String::new(),
+      },
+      SpotifyLinkKind::Playlist => OpenTarget::Playlist {
+        id,
+        from_search: false,
+      },
+      SpotifyLinkKind::Show => OpenTarget::Show(id),
+      SpotifyLinkKind::Episode => {
+        self.start_playback_uris(vec![format!("spotify:episode:{id}")], None);
+        return;
+      }
+    };
+    self.apply(Action::Open(target));
+  }
+
   /// Generate a listening recap: the selected period on the Stats screen
   /// when that screen is current, 30 days anywhere else.
   pub(crate) fn generate_recap(&mut self) {
@@ -552,6 +609,50 @@ impl App {
   pub(crate) fn generate_stats_recap(&mut self) {
     self.dispatch(IoEvent::GenerateRecap(self.stats_period));
   }
+}
+
+/// What a Spotify link points at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SpotifyLinkKind {
+  Track,
+  Album,
+  Artist,
+  Playlist,
+  Show,
+  Episode,
+}
+
+/// Read `spotify:<kind>:<id>` or `https://open.spotify.com/[intl-xx/]<kind>/<id>[?…]`.
+/// The id must be base62, so free text or a crafted path cannot pass as one.
+pub(crate) fn parse_spotify_link(input: &str) -> Option<(SpotifyLinkKind, String)> {
+  let input = input.trim();
+  let (kind, id) = if let Some(rest) = input.strip_prefix("spotify:") {
+    rest.split_once(':')?
+  } else {
+    let rest = input
+      .strip_prefix("https://")
+      .or_else(|| input.strip_prefix("http://"))
+      .unwrap_or(input);
+    let path = rest.strip_prefix("open.spotify.com/")?;
+    let path = path.split(['?', '#']).next().unwrap_or(path);
+    let mut segments = path.split('/').filter(|segment| !segment.is_empty());
+    let mut kind = segments.next()?;
+    if kind.starts_with("intl-") {
+      kind = segments.next()?;
+    }
+    (kind, segments.next()?)
+  };
+  let kind = match kind {
+    "track" => SpotifyLinkKind::Track,
+    "album" => SpotifyLinkKind::Album,
+    "artist" => SpotifyLinkKind::Artist,
+    "playlist" => SpotifyLinkKind::Playlist,
+    "show" => SpotifyLinkKind::Show,
+    "episode" => SpotifyLinkKind::Episode,
+    _ => return None,
+  };
+  let base62 = !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric());
+  base62.then(|| (kind, id.to_string()))
 }
 
 #[cfg(test)]
@@ -764,5 +865,60 @@ mod tests {
     });
     app.set_active_source(Source::Local);
     assert!(app.search_results().query.is_none());
+  }
+
+  #[test]
+  fn spotify_links_parse_from_uris_and_share_urls() {
+    let id = "4uLU6hMCjMI75M1A2tKUQC";
+    assert_eq!(
+      parse_spotify_link(&format!("spotify:track:{id}")),
+      Some((SpotifyLinkKind::Track, id.to_string()))
+    );
+    assert_eq!(
+      parse_spotify_link(&format!(
+        "https://open.spotify.com/intl-de/album/{id}?si=abc"
+      )),
+      Some((SpotifyLinkKind::Album, id.to_string()))
+    );
+    assert_eq!(
+      parse_spotify_link(&format!("  open.spotify.com/playlist/{id}/  ")),
+      Some((SpotifyLinkKind::Playlist, id.to_string()))
+    );
+    assert_eq!(
+      parse_spotify_link(&format!("https://open.spotify.com/episode/{id}#t=10")),
+      Some((SpotifyLinkKind::Episode, id.to_string()))
+    );
+  }
+
+  #[test]
+  fn non_spotify_or_malformed_links_are_refused() {
+    for input in [
+      "",
+      "hello world",
+      "spotify:track:",
+      "spotify:user:abc",
+      "https://example.com/track/abc",
+      "https://open.spotify.com/track/../../etc",
+      "https://open.spotify.com/track/a b",
+    ] {
+      assert_eq!(parse_spotify_link(input), None, "{input}");
+    }
+  }
+
+  #[test]
+  fn jump_to_playing_track_reports_when_nothing_plays() {
+    let mut app = make_app_simple();
+    app.jump_to_playing_track();
+    assert_eq!(
+      app.status_message(),
+      Some(app.strings().status.app.nothing_playing)
+    );
+  }
+
+  #[test]
+  fn an_unrecognised_link_reports_itself() {
+    let mut app = make_app_simple();
+    app.open_spotify_link("not a link");
+    assert_eq!(app.status_message(), Some("Not a Spotify link: not a link"));
   }
 }

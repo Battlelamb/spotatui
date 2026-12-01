@@ -88,6 +88,11 @@ pub fn handler(key: Key, app: &mut App) {
         app.apply(Action::QueueTrack(track));
       }
     }
+    _ if key == app.user_config.keys.play_next => {
+      if let Some(track) = selected_recent_track(app).cloned() {
+        app.apply(Action::QueueTrackNext(track));
+      }
+    }
     _ => {}
   };
 }

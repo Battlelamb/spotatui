@@ -151,6 +151,7 @@ impl App {
     // Must stay above the early returns further down this fn, or the backstop
     // would silently stop running during playback.
     self.expire_api_error();
+    self.expire_sleep_timer();
 
     if let Some(frame) = self.view.liked_song_animation_frame {
       if frame > 0 {

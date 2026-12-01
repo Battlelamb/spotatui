@@ -643,6 +643,40 @@ pub fn help_entries_for(strings: &crate::core::i18n::Strings) -> Vec<HelpEntry> 
       help.context_sidebar_playlists,
     )
     .needs(Requirement::BrowseSource(Source::Spotify)),
+    row(
+      help.queue_play_next,
+      Binding(|k| k.play_next),
+      help.context_hovered_track,
+    ),
+    row(help.queue_clear, Literal("X"), help.context_queue),
+    row(help.seek_start, Literal("^"), help.context_general),
+    row(
+      help.stop,
+      Binding(|k| k.stop_playback),
+      help.context_general,
+    ),
+    row(help.mute, Binding(|k| k.toggle_mute), help.context_general),
+    row(
+      help.sleep_timer,
+      Binding(|k| k.sleep_timer),
+      help.context_general,
+    ),
+    row(
+      help.jump_playing_track,
+      Binding(|k| k.jump_to_playing_track),
+      help.context_hovered_track,
+    ),
+    row(
+      help.open_link,
+      Binding(|k| k.open_link_from_clipboard),
+      help.context_general,
+    )
+    .needs(SESSION),
+    row(
+      help.command_line,
+      Binding(|k| k.command_prompt),
+      help.context_general,
+    ),
   ]
 }
 
@@ -731,6 +765,10 @@ pub fn default_binding(action: &Action) -> Exposure<TuiSurface> {
     )),
     Action::SeekForward => binding(|k| k.seek_forwards),
     Action::SeekBackward => binding(|k| k.seek_backwards),
+    Action::Stop => binding(|k| k.stop_playback),
+    Action::ToggleMute => binding(|k| k.toggle_mute),
+    Action::SetSleepTimer(_) => Unbound("the terminal cycles the sleep timer, it never sets it"),
+    Action::CycleSleepTimer => binding(|k| k.sleep_timer),
     Action::SetVolume(_) => Unbound("the terminal steps the volume, it never sets it"),
     Action::VolumeUp => binding(|k| k.increase_volume),
     Action::VolumeDown => binding(|k| k.decrease_volume),
@@ -749,10 +787,11 @@ pub fn default_binding(action: &Action) -> Exposure<TuiSurface> {
       Unbound("the queue key feeds the native queue through QueueTrack, not the Web API queue")
     }
     Action::QueueTrack(_) => binding(|k| k.add_item_to_queue),
+    Action::QueueTrackNext(_) => binding(|k| k.play_next),
     Action::PlayQueueItem { .. } => literal(ENTER, "Queue"),
     Action::RemoveFromQueue { .. } => binding(|k| k.remove_from_queue),
     Action::MoveQueueItem { .. } => literal("J / K", "Queue"),
-    Action::ClearQueue => Unbound("the terminal queue removes one item at a time"),
+    Action::ClearQueue => literal("X", "Queue"),
     Action::RefreshQueue => Unbound("the terminal refreshes the queue by opening it"),
     Action::RefreshDevices => Unbound("the terminal fetches devices by opening the device picker"),
     Action::Search(_) => Unbound("the search box is source-scoped and produces SearchActiveSource"),
@@ -865,6 +904,8 @@ pub fn default_binding(action: &Action) -> Exposure<TuiSurface> {
     Action::JumpToAlbum => binding(|k| k.jump_to_album),
     Action::JumpToArtist => binding(|k| k.jump_to_artist_album),
     Action::JumpToContext => binding(|k| k.jump_to_context),
+    Action::JumpToPlayingTrack => binding(|k| k.jump_to_playing_track),
+    Action::OpenSpotifyLink(_) => binding(|k| k.open_link_from_clipboard),
     Action::CopyUrl(CopyTarget::CurrentSong) => binding(|k| k.copy_song_url),
     Action::CopyUrl(CopyTarget::CurrentAlbum) => binding(|k| k.copy_album_url),
     Action::GenerateRecap => binding(|k| k.generate_recap),
@@ -997,6 +1038,79 @@ mod tests {
       .collect()
   }
 
+  fn app_keys_default() -> KeyBindings {
+    crate::core::user_config::UserConfig::new().keys
+  }
+
+  /// The parity-fork rows, appended after the pinned table, with what each needs.
+  fn parity_help_rows(keys: &KeyBindings) -> Vec<(Vec<String>, Requirement)> {
+    let row = |description: &str, key: String, context: &str| {
+      vec![description.to_string(), key, context.to_string()]
+    };
+    vec![
+      (
+        row(
+          "Play track next (ahead of the rest of the queue)",
+          keys.play_next.to_string(),
+          "Hovered over track",
+        ),
+        Requirement::None,
+      ),
+      (
+        row("Clear the whole queue", "X".into(), "Queue"),
+        Requirement::None,
+      ),
+      (
+        row("Seek to the start of the track", "^".into(), "General"),
+        Requirement::None,
+      ),
+      (
+        row(
+          "Stop (pause and rewind to the start)",
+          keys.stop_playback.to_string(),
+          "General",
+        ),
+        Requirement::None,
+      ),
+      (
+        row("Mute / unmute", keys.toggle_mute.to_string(), "General"),
+        Requirement::None,
+      ),
+      (
+        row(
+          "Cycle the sleep timer (15/30/45/60/90 min, off)",
+          keys.sleep_timer.to_string(),
+          "General",
+        ),
+        Requirement::None,
+      ),
+      (
+        row(
+          "Jump to the playing track in the list",
+          keys.jump_to_playing_track.to_string(),
+          "Hovered over track",
+        ),
+        Requirement::None,
+      ),
+      (
+        row(
+          "Open a Spotify link from the clipboard",
+          keys.open_link_from_clipboard.to_string(),
+          "General",
+        ),
+        SESSION,
+      ),
+      (
+        row(
+          "Open the command line (Tab completes, Enter runs)",
+          keys.command_prompt.to_string(),
+          "General",
+        ),
+        Requirement::None,
+      ),
+    ]
+  }
+
   #[test]
   fn every_english_help_event_and_description_matches_the_pre_localization_table() {
     // Captured by running help_entries/help_rows at 5d66123b with cover-art + ai-dj.
@@ -1026,6 +1140,8 @@ mod tests {
       "Spotify playlists sidebar".to_string(),
     ];
     entries.push(playlist_pin.clone());
+    let parity_rows = parity_help_rows(&app_keys_default());
+    entries.extend(parity_rows.iter().map(|(row, _)| row.clone()));
     let enabled = |row: &Vec<String>| {
       (cfg!(feature = "cover-art") || row[0] != "Go to cover art view")
         && (cfg!(feature = "ai-dj") || row[2] != "AI DJ")
@@ -1091,6 +1207,13 @@ mod tests {
           .unavailable_description(&pin_row[0], &hint);
       }
       expected.push(pin_row);
+      for (row, needs) in &parity_rows {
+        let mut row = row.clone();
+        if let Some(hint) = app.availability(*needs).localized_hint(app.strings()) {
+          row[0] = app.strings().help.unavailable_description(&row[0], &hint);
+        }
+        expected.push(row);
+      }
       assert_eq!(
         help_rows(&app),
         expected,
@@ -1344,7 +1467,6 @@ mod tests {
   const UNBOUND: &[&str] = &[
     "AddToQueue",
     "Back",
-    "ClearQueue",
     "CloseScreen",
     "GenerateStatsRecap",
     "Notify",
@@ -1361,6 +1483,7 @@ mod tests {
     "SetPlaybarSegment",
     "SetRepeat",
     "SetScreenContent",
+    "SetSleepTimer",
     "SetSetting",
     "SetShuffle",
     "SetTheme",
@@ -1521,6 +1644,10 @@ mod tests {
       Action::SeekTo(0),
       Action::SeekForward,
       Action::SeekBackward,
+      Action::Stop,
+      Action::ToggleMute,
+      Action::SetSleepTimer(None),
+      Action::CycleSleepTimer,
       Action::SetVolume(0),
       Action::VolumeUp,
       Action::VolumeDown,
@@ -1546,6 +1673,7 @@ mod tests {
       },
       Action::AddToQueue(text()),
       Action::QueueTrack(track()),
+      Action::QueueTrackNext(track()),
       Action::PlayQueueItem {
         uri: text(),
         position: 0,
@@ -1632,6 +1760,8 @@ mod tests {
       Action::JumpToAlbum,
       Action::JumpToArtist,
       Action::JumpToContext,
+      Action::JumpToPlayingTrack,
+      Action::OpenSpotifyLink(text()),
       Action::CopyUrl(CopyTarget::CurrentSong),
       Action::GenerateRecap,
       Action::GenerateStatsRecap,

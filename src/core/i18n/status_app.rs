@@ -100,6 +100,20 @@ pub struct AppStatusStrings {
   pub shortcut_save_failed: &'static str,
   pub shortcut_saved: &'static str,
   pub clipboard_set_failed: &'static str,
+  pub sleep_timer_set: &'static str,
+  pub sleep_timer_off: &'static str,
+  pub sleep_timer_elapsed: &'static str,
+  pub muted: &'static str,
+  pub unmuted: &'static str,
+  pub stopped: &'static str,
+  pub queued_next: &'static str,
+  pub play_next_external: &'static str,
+  pub queue_cleared: &'static str,
+  pub queue_already_empty: &'static str,
+  pub playing_track_not_listed: &'static str,
+  pub link_unrecognised: &'static str,
+  pub clipboard_empty: &'static str,
+  pub device_not_found: &'static str,
   pub queued: &'static str,
   pub recap_browser_failed: &'static str,
   pub dj_shift_dropped: &'static str,
@@ -234,6 +248,20 @@ pub const EN: AppStatusStrings = AppStatusStrings {
   shortcut_save_failed: "Failed to save keybinding fallback: {error}",
   shortcut_saved: "Saved open settings shortcut as {key}",
   clipboard_set_failed: "Failed to set clipboard content: {error}",
+  sleep_timer_set: "Sleep timer: pausing in {minutes} min",
+  sleep_timer_off: "Sleep timer off",
+  sleep_timer_elapsed: "Sleep timer elapsed: playback paused",
+  muted: "Muted",
+  unmuted: "Volume restored to {volume}%",
+  stopped: "Stopped",
+  queued_next: "Plays next: {name}",
+  play_next_external: "Play Next is not available on a connected device; added to the end of the queue",
+  queue_cleared: "Cleared {count} queued track(s)",
+  queue_already_empty: "The queue is already empty",
+  playing_track_not_listed: "The playing track is not in this list",
+  link_unrecognised: "Not a Spotify link: {link}",
+  clipboard_empty: "The clipboard holds no text",
+  device_not_found: "No device named {name}",
   queued: "Queued: {name}",
   recap_browser_failed: "Recap saved at {path} (couldn't open browser)",
   dj_shift_dropped: "Shifting the vibe (dropped {dropped} queued track(s))",
@@ -372,6 +400,20 @@ pub const ZH_HANS: AppStatusStrings = AppStatusStrings {
   shortcut_save_failed: "保存备用快捷键失败：{error}",
   shortcut_saved: "已将打开设置的快捷键保存为 {key}",
   clipboard_set_failed: "设置剪贴板内容失败：{error}",
+  sleep_timer_set: "睡眠定时器：{minutes} 分钟后暂停",
+  sleep_timer_off: "睡眠定时器已关闭",
+  sleep_timer_elapsed: "睡眠定时器到时：已暂停播放",
+  muted: "已静音",
+  unmuted: "音量已恢复到 {volume}%",
+  stopped: "已停止",
+  queued_next: "下一首播放：{name}",
+  play_next_external: "已连接设备不支持“下一首播放”，已添加到队列末尾",
+  queue_cleared: "已清除 {count} 首排队歌曲",
+  queue_already_empty: "队列已为空",
+  playing_track_not_listed: "正在播放的歌曲不在此列表中",
+  link_unrecognised: "不是 Spotify 链接：{link}",
+  clipboard_empty: "剪贴板中没有文本",
+  device_not_found: "没有名为 {name} 的设备",
   queued: "已加入队列：{name}",
   recap_browser_failed: "回顾已保存至 {path}（无法打开浏览器）",
   dj_shift_dropped: "正在切换音乐氛围（已移除队列中的 {dropped} 首歌曲）",
@@ -510,6 +552,20 @@ pub const ZH_HANT: AppStatusStrings = AppStatusStrings {
   shortcut_save_failed: "儲存備用快速鍵失敗：{error}",
   shortcut_saved: "已將開啟設定的快速鍵儲存為 {key}",
   clipboard_set_failed: "設定剪貼簿內容失敗：{error}",
+  sleep_timer_set: "睡眠定時器：{minutes} 分鐘後暫停",
+  sleep_timer_off: "睡眠定時器已關閉",
+  sleep_timer_elapsed: "睡眠定時器到時：已暫停播放",
+  muted: "已靜音",
+  unmuted: "音量已恢復到 {volume}%",
+  stopped: "已停止",
+  queued_next: "下一首播放：{name}",
+  play_next_external: "已連線裝置不支援「下一首播放」，已加入佇列末尾",
+  queue_cleared: "已清除 {count} 首佇列歌曲",
+  queue_already_empty: "佇列已為空",
+  playing_track_not_listed: "正在播放的歌曲不在此清單中",
+  link_unrecognised: "不是 Spotify 連結：{link}",
+  clipboard_empty: "剪貼簿中沒有文字",
+  device_not_found: "沒有名為 {name} 的裝置",
   queued: "已加入佇列：{name}",
   recap_browser_failed: "回顧已儲存至 {path}（無法開啟瀏覽器）",
   dj_shift_dropped: "正在切換音樂氛圍（已移除佇列中的 {dropped} 首歌曲）",
@@ -620,6 +676,24 @@ impl AppStatusStrings {
   }
   pub fn clipboard_set_failed(&self, error: &str) -> String {
     crate::core::i18n::format_template(self.clipboard_set_failed, &[("error", error)])
+  }
+  pub fn sleep_timer_set(&self, minutes: u32) -> String {
+    crate::core::i18n::format_template(self.sleep_timer_set, &[("minutes", &minutes.to_string())])
+  }
+  pub fn unmuted(&self, volume: u8) -> String {
+    crate::core::i18n::format_template(self.unmuted, &[("volume", &volume.to_string())])
+  }
+  pub fn queued_next(&self, name: &str) -> String {
+    crate::core::i18n::format_template(self.queued_next, &[("name", name)])
+  }
+  pub fn queue_cleared(&self, count: usize) -> String {
+    crate::core::i18n::format_template(self.queue_cleared, &[("count", &count.to_string())])
+  }
+  pub fn device_not_found(&self, name: &str) -> String {
+    crate::core::i18n::format_template(self.device_not_found, &[("name", name)])
+  }
+  pub fn link_unrecognised(&self, link: &str) -> String {
+    crate::core::i18n::format_template(self.link_unrecognised, &[("link", link)])
   }
   pub fn queued(&self, name: &str) -> String {
     crate::core::i18n::format_template(self.queued, &[("name", name)])

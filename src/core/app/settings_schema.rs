@@ -120,7 +120,8 @@ pub(crate) fn setting_requirement(id: &str) -> Requirement {
     | "keys.jump_to_context"
     | "keys.listening_party"
     | "keys.copy_song_url"
-    | "keys.copy_album_url" => Requirement::SpotifySession,
+    | "keys.copy_album_url"
+    | "keys.open_link_from_clipboard" => Requirement::SpotifySession,
     // The like key favorites the station under Radio.
     "keys.like_track" => Requirement::AnyOf(&[
       Requirement::Capability(Capability::Like),
@@ -1195,6 +1196,54 @@ impl App {
           name: strings.keys_generate_recap_name.to_string(),
           description: strings.keys_generate_recap_description.to_string(),
           value: SettingValue::Key(key_to_config_string(&self.user_config.keys.generate_recap)),
+        },
+        SettingItem {
+          id: "keys.play_next".to_string(),
+          name: strings.keys_play_next_name.to_string(),
+          description: strings.keys_play_next_description.to_string(),
+          value: SettingValue::Key(key_to_config_string(&self.user_config.keys.play_next)),
+        },
+        SettingItem {
+          id: "keys.toggle_mute".to_string(),
+          name: strings.keys_toggle_mute_name.to_string(),
+          description: strings.keys_toggle_mute_description.to_string(),
+          value: SettingValue::Key(key_to_config_string(&self.user_config.keys.toggle_mute)),
+        },
+        SettingItem {
+          id: "keys.stop_playback".to_string(),
+          name: strings.keys_stop_playback_name.to_string(),
+          description: strings.keys_stop_playback_description.to_string(),
+          value: SettingValue::Key(key_to_config_string(&self.user_config.keys.stop_playback)),
+        },
+        SettingItem {
+          id: "keys.sleep_timer".to_string(),
+          name: strings.keys_sleep_timer_name.to_string(),
+          description: strings.keys_sleep_timer_description.to_string(),
+          value: SettingValue::Key(key_to_config_string(&self.user_config.keys.sleep_timer)),
+        },
+        SettingItem {
+          id: "keys.jump_to_playing_track".to_string(),
+          name: strings.keys_jump_to_playing_track_name.to_string(),
+          description: strings.keys_jump_to_playing_track_description.to_string(),
+          value: SettingValue::Key(key_to_config_string(
+            &self.user_config.keys.jump_to_playing_track,
+          )),
+        },
+        SettingItem {
+          id: "keys.open_link_from_clipboard".to_string(),
+          name: strings.keys_open_link_from_clipboard_name.to_string(),
+          description: strings
+            .keys_open_link_from_clipboard_description
+            .to_string(),
+          value: SettingValue::Key(key_to_config_string(
+            &self.user_config.keys.open_link_from_clipboard,
+          )),
+        },
+        SettingItem {
+          id: "keys.command_prompt".to_string(),
+          name: strings.keys_command_prompt_name.to_string(),
+          description: strings.keys_command_prompt_description.to_string(),
+          value: SettingValue::Key(key_to_config_string(&self.user_config.keys.command_prompt)),
         },
         SettingItem {
           id: "keys.copy_song_url".to_string(),

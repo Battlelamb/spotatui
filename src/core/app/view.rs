@@ -42,6 +42,8 @@ pub struct ViewState {
   pub input_idx: usize,
   pub input_cursor_position: u16,
   pub input_context: InputContext,
+  /// The (active, hovered) blocks the `:` command line returns to.
+  pub command_return: Option<(ActiveBlock, ActiveBlock)>,
   /// Horizontal scroll offset for the input box, computed during rendering.
   pub input_scroll_offset: Cell<u16>,
 
