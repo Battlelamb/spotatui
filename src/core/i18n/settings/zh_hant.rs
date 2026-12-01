@@ -404,5 +404,9 @@ pub const ZH_HANT: SettingsStrings = SettingsStrings {
   keys_command_prompt_description: "開啟 : 命令列（play、seek 1:30、volume +5、sleep 30、focus queue 等；Tab 補全）",
   keys_find_in_list_name: "在清單中尋找",
   keys_find_in_list_description: "在目前歌曲清單、專輯、佇列或最近播放中尋找；上/下切換符合",
+  keys_item_actions_name: "項目操作",
+  keys_item_actions_description: "開啟懸停歌曲的操作選單；沒有懸停時針對正在播放的歌曲",
+  keys_playing_actions_name: "目前歌曲操作",
+  keys_playing_actions_description: "開啟正在播放歌曲的操作選單",
   ..EN
 };

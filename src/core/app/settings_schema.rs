@@ -1252,6 +1252,18 @@ impl App {
           value: SettingValue::Key(key_to_config_string(&self.user_config.keys.find_in_list)),
         },
         SettingItem {
+          id: "keys.item_actions".to_string(),
+          name: strings.keys_item_actions_name.to_string(),
+          description: strings.keys_item_actions_description.to_string(),
+          value: SettingValue::Key(key_to_config_string(&self.user_config.keys.item_actions)),
+        },
+        SettingItem {
+          id: "keys.playing_actions".to_string(),
+          name: strings.keys_playing_actions_name.to_string(),
+          description: strings.keys_playing_actions_description.to_string(),
+          value: SettingValue::Key(key_to_config_string(&self.user_config.keys.playing_actions)),
+        },
+        SettingItem {
           id: "keys.copy_song_url".to_string(),
           name: strings.keys_copy_song_url_name.to_string(),
           description: strings.keys_copy_song_url_description.to_string(),

@@ -22,6 +22,7 @@ mod friends;
 mod help_menu;
 mod home;
 mod input;
+mod item_menu;
 mod library;
 mod local_browser;
 mod lyrics_view;
@@ -58,6 +59,7 @@ use crate::tui::event::Key;
 pub use announcement_prompt::dismiss as dismiss_announcement;
 pub(crate) use dialog::playlist_picker_captures_key;
 pub use input::handler as input_handler;
+pub(crate) use item_menu::{entries as item_menu_entries, label as item_menu_label};
 pub use mouse::handler as mouse_handler;
 pub use panes::{leave_focused_pane, pane_arrows_apply, show_main_for_new_screen};
 
@@ -121,6 +123,7 @@ pub fn handle_app(key: Key, app: &mut App) {
 /// Whether a digit here starts or extends a count instead of reaching a screen.
 fn count_prefix_applies(key: Key, app: &App) -> bool {
   if app.plugin_popup.is_some()
+    || app.view.item_menu.is_some()
     || app.soloist_offer_shows()
     || app.soloist_pairing_device().is_some()
     || is_input_mode(app)
@@ -165,6 +168,11 @@ fn count_repeatable(key: Key, app: &App) -> bool {
 }
 
 fn handle_app_once(key: Key, app: &mut App) {
+  // The item-actions menu is a modal too, over everything but a plugin popup.
+  if app.view.item_menu.is_some() && app.plugin_popup.is_none() {
+    item_menu::handler(key, app);
+    return;
+  }
   // Plugin popup is a modal: intercept all keys before anything else.
   if app.plugin_popup.is_some() {
     match key {
@@ -407,6 +415,12 @@ fn handle_app_once(key: Key, app: &mut App) {
     }
     _ if key == app.user_config.keys.find_in_list && !is_input_mode(app) => {
       input::open_find(app);
+    }
+    _ if key == app.user_config.keys.item_actions && !is_input_mode(app) => {
+      item_menu::open_for_hovered(app);
+    }
+    _ if key == app.user_config.keys.playing_actions && !is_input_mode(app) => {
+      item_menu::open_for_playing(app);
     }
     Key::Char('^') if !is_input_mode(app) => {
       app.apply(Action::SeekTo(0));
@@ -1813,7 +1827,10 @@ mod tests {
     assert_eq!(app.status_message(), Some("Count: 10"));
     handle_app(Key::Char('3'), &mut app);
     handle_app(Key::Char('j'), &mut app);
-    assert_eq!(app.view.track_table_index, 3, "103 moves wrap through 10 rows");
+    assert_eq!(
+      app.view.track_table_index, 3,
+      "103 moves wrap through 10 rows"
+    );
     assert_eq!(app.view.count_prefix, 0);
 
     handle_app(Key::Char('2'), &mut app);
@@ -1829,7 +1846,10 @@ mod tests {
     assert_eq!(app.view.count_prefix, 0);
     handle_app(Key::Char('4'), &mut app);
     handle_app(Key::Char('?'), &mut app);
-    assert_eq!(app.view.count_prefix, 0, "the help key spends the count once");
+    assert_eq!(
+      app.view.count_prefix, 0,
+      "the help key spends the count once"
+    );
   }
 
   #[test]
@@ -1840,4 +1860,3 @@ mod tests {
     assert_eq!(app.view.count_prefix, 0);
   }
 }
-

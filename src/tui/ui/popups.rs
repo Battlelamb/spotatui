@@ -2018,6 +2018,65 @@ pub fn draw_party(f: &mut Frame<'_>, app: &App) {
 /// Draw the plugin popup overlay, if one is active.
 ///
 /// Called last in the terminal draw closure so it overlays every screen.
+/// The item-actions menu over the current screen.
+pub fn draw_item_menu(f: &mut Frame<'_>, app: &App) {
+  let Some(menu) = app.view.item_menu.as_ref() else {
+    return;
+  };
+  let entries = crate::tui::handlers::item_menu_entries(&menu.track, menu.queue_position);
+  let labels: Vec<String> = entries
+    .iter()
+    .enumerate()
+    .map(|(index, entry)| {
+      let label = crate::tui::handlers::item_menu_label(app, entry);
+      if index < 9 {
+        format!("{} {label}", index + 1)
+      } else {
+        format!("  {label}")
+      }
+    })
+    .collect();
+  let widest = labels
+    .iter()
+    .map(|label| unicode_width::UnicodeWidthStr::width(label.as_str()))
+    .max()
+    .unwrap_or(0);
+  let title = format!(
+    "{}: {}",
+    app.strings().popups.item_menu_title,
+    menu.track.name
+  );
+  let width = (widest.max(unicode_width::UnicodeWidthStr::width(title.as_str())) + 6)
+    .min(f.area().width.saturating_sub(4) as usize) as u16;
+  let height = (labels.len() as u16 + 2).min(f.area().height.saturating_sub(2));
+  let rect = f
+    .area()
+    .centered(Constraint::Length(width), Constraint::Length(height));
+  f.render_widget(Clear, rect);
+  let items: Vec<ListItem> = labels
+    .into_iter()
+    .map(|label| ListItem::new(label).style(Style::default().fg(app.user_config.theme.text.into())))
+    .collect();
+  let active = Style::default()
+    .fg(app.user_config.theme.active.into())
+    .add_modifier(app.user_config.behavior.emphasis(Modifier::BOLD));
+  let list = List::new(items)
+    .block(
+      Block::default()
+        .borders(Borders::ALL)
+        .style(app.user_config.theme.base_style())
+        .border_style(Style::default().fg(app.user_config.theme.active.into()))
+        .title(Span::styled(title, active)),
+    )
+    .highlight_style(active)
+    .highlight_symbol(
+      Line::from("▶ ").style(Style::default().fg(app.user_config.theme.active.into())),
+    );
+  let mut state = ListState::default();
+  state.select(Some(menu.selected));
+  f.render_stateful_widget(list, rect, &mut state);
+}
+
 pub fn draw_plugin_popup(f: &mut Frame<'_>, app: &App) {
   let popup = match &app.plugin_popup {
     Some(p) => p,

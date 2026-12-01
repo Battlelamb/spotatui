@@ -109,6 +109,17 @@ impl App {
     )
   }
 
+  /// The track playing now as a snapshot row: a Spotify track or the queue
+  /// slot's item. `None` for an episode, a decoded context or nothing.
+  pub fn playing_track_info(&self) -> Option<TrackInfo> {
+    match self.playing_item() {
+      PlayingItem::Spotify(PlayableItem::Track(track)) => Some(TrackInfo::from(track)),
+      PlayingItem::QueuedSpotify(track) => Some(track.clone()),
+      PlayingItem::Spotify(_) | PlayingItem::Nothing => None,
+      PlayingItem::NotSpotify => self.queue_now_track().cloned(),
+    }
+  }
+
   /// The track-level details the playback snapshot does not carry, for the
   /// Spotify track playing now. `None` for an episode, a decoded owner, or
   /// nothing playing. The cached context lags the native player after a skip,

@@ -944,6 +944,11 @@ fn every_typed_message_fills_its_placeholders_and_preserves_all_arguments() {
       ["9103"]
     );
     check!(
+      "popups.item_go_to_artist",
+      strings.popups.item_go_to_artist("SENTINEL_NAME_中"),
+      ["SENTINEL_NAME_中"]
+    );
+    check!(
       "status_app.count_prefix",
       strings.status.app.count_prefix(9104),
       ["9104"]

@@ -52,6 +52,8 @@ pub struct ViewState {
   pub find_jumped: bool,
   /// A vim-style count typed before a repeatable key (`5j`); 0 when none.
   pub count_prefix: u32,
+  /// The open item-actions menu, if any.
+  pub item_menu: Option<ItemMenu>,
   /// Horizontal scroll offset for the input box, computed during rendering.
   pub input_scroll_offset: Cell<u16>,
 
@@ -238,4 +240,14 @@ pub struct PlaybarOrigin {
   pub route: RouteId,
   pub block: ActiveBlock,
   pub was_focused: bool,
+}
+
+/// The item-actions menu: the track it acts on, where it was opened, and the
+/// highlighted row. Its entries are derived from the track when drawn.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ItemMenu {
+  pub track: TrackInfo,
+  /// The native-queue position when opened on the Queue screen.
+  pub queue_position: Option<usize>,
+  pub selected: usize,
 }

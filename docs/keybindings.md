@@ -75,6 +75,8 @@ key and its default from `UserConfig::new`. The five AI DJ keys live in the
 | Open the Spotify link or URI in the clipboard | `O` | `open_link_from_clipboard` |
 | Open the `:` command line | `:` | `command_prompt` |
 | Find in the open list | `\` | `find_in_list` |
+| Actions for the hovered track | `i` | `item_actions` |
+| Actions for the playing track | `I` | `playing_actions` |
 
 Change the pin key in **Settings → Keybindings → Pin / Unpin Playlist** or with
 `keybindings.pin_playlist` in `config.yml`. Settings refuses a key already used
@@ -109,6 +111,16 @@ its argument, Enter runs it, and Esc closes it. Commands:
 | `source spotify\|local\|subsonic\|radio\|youtube\|qobuz` | Switch the browse source |
 | `device NAME` | Play on the first device whose name starts with NAME |
 | `recap`, `help`, `quit` (`q`) | Recap, the key list, leave (asks first) |
+
+### Item actions
+
+`i` opens a menu of everything the hovered track allows: play, play next, add
+to queue, add to a playlist, save to Liked Songs, go to the album or each
+artist, start a radio, copy the link, and remove it from the queue on the
+Queue screen. `I` opens the same menu for the playing track; `i` falls back to
+it where no track is hovered. Pick a row with `Enter` or its number, and close
+the menu with `Esc` or `i`. Tracks from other sources offer the playback rows
+only.
 
 ### Counts
 
@@ -188,7 +200,7 @@ keybindings:
 
 Every row in the tables above is a `keybindings:` entry: the config key names
 the action and the value is its new default. Use the tables as the full list of
-rebindable names — 48 actions, the 14 pane keys and the five AI DJ keys below.
+rebindable names — 50 actions, the 14 pane keys and the five AI DJ keys below.
 
 ### Key Format
 

@@ -871,6 +871,20 @@ impl App {
             }
           }
         }
+        "keys.item_actions" => {
+          if let SettingValue::Key(v) = &setting.value {
+            if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {
+              self.user_config.keys.item_actions = key;
+            }
+          }
+        }
+        "keys.playing_actions" => {
+          if let SettingValue::Key(v) = &setting.value {
+            if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {
+              self.user_config.keys.playing_actions = key;
+            }
+          }
+        }
         "keys.copy_song_url" => {
           if let SettingValue::Key(v) = &setting.value {
             if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {

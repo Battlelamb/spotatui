@@ -682,6 +682,16 @@ pub fn help_entries_for(strings: &crate::core::i18n::Strings) -> Vec<HelpEntry> 
       Binding(|k| k.find_in_list),
       help.context_hovered_track,
     ),
+    row(
+      help.item_actions,
+      Binding(|k| k.item_actions),
+      help.context_hovered_track,
+    ),
+    row(
+      help.playing_actions,
+      Binding(|k| k.playing_actions),
+      help.context_general,
+    ),
   ]
 }
 
@@ -1118,6 +1128,22 @@ mod tests {
           "Find in the open list (Up/Down walk the matches)",
           keys.find_in_list.to_string(),
           "Hovered over track",
+        ),
+        Requirement::None,
+      ),
+      (
+        row(
+          "Actions for the hovered track (play, queue, like, album, artist, radio, link…)",
+          keys.item_actions.to_string(),
+          "Hovered over track",
+        ),
+        Requirement::None,
+      ),
+      (
+        row(
+          "Actions for the playing track",
+          keys.playing_actions.to_string(),
+          "General",
         ),
         Requirement::None,
       ),

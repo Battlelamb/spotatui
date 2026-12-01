@@ -72,7 +72,9 @@ fn dj_captures_key_before_back(app: &App) -> bool {
 
 /// An open plugin popup or sort menu gets every key, the back key included.
 fn modal_captures_key_before_back(app: &App) -> bool {
-  app.plugin_popup.is_some() || app.get_current_route().active_block == ActiveBlock::SortMenu
+  app.plugin_popup.is_some()
+    || app.view.item_menu.is_some()
+    || app.get_current_route().active_block == ActiveBlock::SortMenu
 }
 
 // Prevents the 'Create Playlist' form from being closed accidentally
@@ -381,6 +383,7 @@ pub async fn start_ui(
 
         ui::draw_soloist_pairing(f, &app);
         ui::draw_soloist_offer(f, &app);
+        ui::draw_item_menu(f, &app);
         // Plugin popup overlays every screen.
         ui::draw_plugin_popup(f, &app);
 

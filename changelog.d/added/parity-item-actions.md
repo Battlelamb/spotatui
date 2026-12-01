@@ -1,0 +1,1 @@
+- **An actions menu for any track**: `i` lists what the hovered track allows (play, play next, queue, add to playlist, like, album, each artist, radio, copy link, remove from queue) and `I` does the same for the playing track.

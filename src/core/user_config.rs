@@ -691,6 +691,8 @@ pub struct KeyBindingsString {
   open_link_from_clipboard: Option<String>,
   command_prompt: Option<String>,
   find_in_list: Option<String>,
+  item_actions: Option<String>,
+  playing_actions: Option<String>,
   detach_pane: Option<String>,
   close_pane: Option<String>,
   focus_pane_left: Option<String>,
@@ -775,6 +777,8 @@ pub struct KeyBindings {
   pub open_link_from_clipboard: Key,
   pub command_prompt: Key,
   pub find_in_list: Key,
+  pub item_actions: Key,
+  pub playing_actions: Key,
   pub detach_pane: Key,
   pub close_pane: Key,
   pub focus_pane_left: Key,
@@ -1487,6 +1491,8 @@ impl UserConfig {
         open_link_from_clipboard: Key::Char('O'),
         command_prompt: Key::Char(':'),
         find_in_list: Key::Char('\\'),
+        item_actions: Key::Char('i'),
+        playing_actions: Key::Char('I'),
         detach_pane: Key::Alt('d'),
         close_pane: Key::Alt('x'),
         focus_pane_left: Key::Alt('h'),
@@ -1727,6 +1733,8 @@ impl UserConfig {
     to_keys!(open_link_from_clipboard);
     to_keys!(command_prompt);
     to_keys!(find_in_list);
+    to_keys!(item_actions);
+    to_keys!(playing_actions);
     to_keys!(detach_pane);
     to_keys!(close_pane);
     to_keys!(focus_pane_left);
@@ -2519,6 +2527,8 @@ impl UserConfig {
       k.open_link_from_clipboard,
       k.command_prompt,
       k.find_in_list,
+      k.item_actions,
+      k.playing_actions,
       k.detach_pane,
       k.close_pane,
       k.focus_pane_left,
@@ -2876,6 +2886,8 @@ impl UserConfig {
       open_link_from_clipboard: Some(key_to_config_string(self.keys.open_link_from_clipboard)),
       command_prompt: Some(key_to_config_string(self.keys.command_prompt)),
       find_in_list: Some(key_to_config_string(self.keys.find_in_list)),
+      item_actions: Some(key_to_config_string(self.keys.item_actions)),
+      playing_actions: Some(key_to_config_string(self.keys.playing_actions)),
       detach_pane: Some(key_to_config_string(self.keys.detach_pane)),
       close_pane: Some(key_to_config_string(self.keys.close_pane)),
       focus_pane_left: Some(key_to_config_string(self.keys.focus_pane_left)),
