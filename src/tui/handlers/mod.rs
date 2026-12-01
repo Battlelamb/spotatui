@@ -17,6 +17,7 @@ mod empty;
 mod episode_table;
 mod error_screen;
 mod filter_input;
+mod find;
 mod friends;
 mod help_menu;
 mod home;
@@ -329,6 +330,9 @@ pub fn handle_app(key: Key, app: &mut App) {
     }
     _ if key == app.user_config.keys.command_prompt && !is_input_mode(app) => {
       input::open_command_line(app);
+    }
+    _ if key == app.user_config.keys.find_in_list && !is_input_mode(app) => {
+      input::open_find(app);
     }
     Key::Char('^') if !is_input_mode(app) => {
       app.apply(Action::SeekTo(0));

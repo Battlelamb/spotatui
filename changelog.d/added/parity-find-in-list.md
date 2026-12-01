@@ -1,0 +1,1 @@
+- **Find in the open list**: `\` jumps the cursor to matching rows of a track list, album, the queue or Recently Played as you type; `Up`/`Down` walk the matches and `Esc` puts the cursor back.

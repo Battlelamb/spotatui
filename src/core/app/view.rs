@@ -42,8 +42,14 @@ pub struct ViewState {
   pub input_idx: usize,
   pub input_cursor_position: u16,
   pub input_context: InputContext,
-  /// The (active, hovered) blocks the `:` command line returns to.
-  pub command_return: Option<(ActiveBlock, ActiveBlock)>,
+  /// The (active, hovered) blocks the `:` command line or find returns to.
+  pub input_return: Option<(ActiveBlock, ActiveBlock)>,
+  /// The last find-in-list query, offered again when find reopens.
+  pub find_query: String,
+  /// The list cursor when find opened, restored by Esc.
+  pub find_origin: usize,
+  /// Whether this find session moved the cursor yet.
+  pub find_jumped: bool,
   /// Horizontal scroll offset for the input box, computed during rendering.
   pub input_scroll_offset: Cell<u16>,
 

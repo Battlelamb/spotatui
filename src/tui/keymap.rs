@@ -677,6 +677,11 @@ pub fn help_entries_for(strings: &crate::core::i18n::Strings) -> Vec<HelpEntry> 
       Binding(|k| k.command_prompt),
       help.context_general,
     ),
+    row(
+      help.find_in_list,
+      Binding(|k| k.find_in_list),
+      help.context_hovered_track,
+    ),
   ]
 }
 
@@ -1105,6 +1110,14 @@ mod tests {
           "Open the command line (Tab completes, Enter runs)",
           keys.command_prompt.to_string(),
           "General",
+        ),
+        Requirement::None,
+      ),
+      (
+        row(
+          "Find in the open list (Up/Down walk the matches)",
+          keys.find_in_list.to_string(),
+          "Hovered over track",
         ),
         Requirement::None,
       ),

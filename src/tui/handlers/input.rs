@@ -9,6 +9,14 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 // Handle event when the search input block is active
 pub fn handler(key: Key, app: &mut App) {
+  let before = app.view.input.clone();
+  edit(key, app);
+  if app.view.input_context == InputContext::FindInList && app.view.input != before {
+    find_live(app);
+  }
+}
+
+fn edit(key: Key, app: &mut App) {
   match key {
     Key::Ctrl('k') => {
       app
@@ -75,8 +83,21 @@ pub fn handler(key: Key, app: &mut App) {
       let completed = crate::core::command::complete_command(&line, &app.device_names());
       set_input(app, &completed);
     }
+    Key::Down | Key::Ctrl('n') if app.view.input_context == InputContext::FindInList => {
+      find_step(app, super::find::Direction::Forward);
+    }
+    Key::Up | Key::Ctrl('p') if app.view.input_context == InputContext::FindInList => {
+      find_step(app, super::find::Direction::Backward);
+    }
     Key::Esc => match app.view.input_context {
       InputContext::Command => leave_command_line(app),
+      InputContext::FindInList => {
+        let origin = app.view.find_origin;
+        if let Some((block, _)) = app.view.input_return {
+          super::find::set_cursor(app, block, origin);
+        }
+        leave_command_line(app);
+      }
       InputContext::PlaylistTrackSearch | InputContext::SavedTrackSearch => {
         app.view.input_context = InputContext::GlobalSearch;
         app.set_current_route_state(Some(ActiveBlock::TrackTable), Some(ActiveBlock::TrackTable));
@@ -110,6 +131,14 @@ pub fn handler(key: Key, app: &mut App) {
 }
 
 fn process_input(app: &mut App, input: String) {
+  if app.view.input_context == InputContext::FindInList {
+    if !app.view.find_jumped {
+      find_step(app, super::find::Direction::Forward);
+    }
+    app.view.find_query = input.trim().to_string();
+    leave_command_line(app);
+    return;
+  }
   if app.view.input_context == InputContext::Command {
     process_command(app, &input);
     return;
@@ -165,7 +194,7 @@ fn leave_command_line(app: &mut App) {
   app.view.input_cursor_position = 0;
   let (active, hovered) = app
     .view
-    .command_return
+    .input_return
     .take()
     .unwrap_or((ActiveBlock::Empty, ActiveBlock::Library));
   app.set_current_route_state(Some(active), Some(hovered));
@@ -186,13 +215,69 @@ fn process_command(app: &mut App, input: &str) {
   }
 }
 
+/// The block find walks: the one the prompt was opened over.
+fn find_block(app: &App) -> Option<ActiveBlock> {
+  app.view.input_return.map(|(block, _)| block)
+}
+
+/// Re-run the query from the row find opened on, as the user types.
+fn find_live(app: &mut App) {
+  let Some(block) = find_block(app) else {
+    return;
+  };
+  let query: String = app.view.input.iter().collect();
+  let origin = app.view.find_origin;
+  super::find::set_cursor(app, block, origin);
+  let from = super::find::current_row(app, block);
+  if super::find::jump(app, block, &query, from, super::find::Direction::Forward) {
+    app.view.find_jumped = true;
+  } else if !query.trim().is_empty() {
+    app.set_status_message(app.strings().status.app.find_no_match(query.trim()), 2);
+  }
+}
+
+/// Walk to the next or previous match after the cursor.
+fn find_step(app: &mut App, direction: super::find::Direction) {
+  let Some(block) = find_block(app) else {
+    return;
+  };
+  let query: String = app.view.input.iter().collect();
+  let row = super::find::current_row(app, block);
+  let from = match direction {
+    super::find::Direction::Forward => row + 1,
+    super::find::Direction::Backward => row.checked_sub(1).unwrap_or(usize::MAX),
+  };
+  if super::find::jump(app, block, &query, from, direction) {
+    app.view.find_jumped = true;
+  } else if !query.trim().is_empty() {
+    app.set_status_message(app.strings().status.app.find_no_match(query.trim()), 2);
+  }
+}
+
+/// Open find over the current list, offering the last query again.
+pub(super) fn open_find(app: &mut App) {
+  let route = app.get_current_route();
+  let block = route.active_block;
+  if !super::find::supports(app, block) {
+    app.set_status_message(app.strings().status.app.find_unsupported, 3);
+    return;
+  }
+  app.view.input_return = Some((block, route.hovered_block));
+  app.view.find_origin = super::find::raw_cursor(app, block);
+  app.view.find_jumped = false;
+  app.view.input_context = InputContext::FindInList;
+  let query = app.view.find_query.clone();
+  set_input(app, &query);
+  app.set_current_route_state(Some(ActiveBlock::Input), Some(ActiveBlock::Input));
+}
+
 /// Open the `:` command line over the current block; Esc or Enter returns there.
 pub(super) fn open_command_line(app: &mut App) {
   if app.get_current_route().id == RouteId::Error {
     app.clear_api_error();
   }
   let route = app.get_current_route();
-  app.view.command_return = Some((route.active_block, route.hovered_block));
+  app.view.input_return = Some((route.active_block, route.hovered_block));
   app.view.input_context = InputContext::Command;
   set_input(app, "");
   app.set_current_route_state(Some(ActiveBlock::Input), Some(ActiveBlock::Input));
@@ -896,5 +981,60 @@ mod tests {
 
     assert!(app.sleep_timer_remaining().is_none());
     assert_eq!(app.get_current_route().hovered_block, ActiveBlock::Library);
+  }
+
+  fn named(name: &str) -> TrackInfo {
+    let mut track = TrackInfo::from(&full_track("0", name));
+    track.name = name.into();
+    track
+  }
+
+  #[test]
+  fn find_moves_the_cursor_as_you_type_and_esc_puts_it_back() {
+    let mut app = App::default();
+    app.set_track_table(
+      vec![
+        named("Alpha"),
+        named("Beta"),
+        named("Gamma"),
+        named("Beta Two"),
+      ],
+      crate::core::app::TrackTableContext::SavedTracks,
+    );
+    app.set_current_route_state(Some(ActiveBlock::TrackTable), Some(ActiveBlock::TrackTable));
+    open_find(&mut app);
+    type_line(&mut app, "bet");
+    assert_eq!(app.view.track_table_index, 1);
+    handler(Key::Down, &mut app);
+    assert_eq!(app.view.track_table_index, 3);
+    handler(Key::Down, &mut app);
+    assert_eq!(app.view.track_table_index, 1, "the walk wraps");
+
+    handler(Key::Esc, &mut app);
+
+    assert_eq!(app.view.track_table_index, 0);
+    assert_eq!(
+      app.get_current_route().active_block,
+      ActiveBlock::TrackTable
+    );
+  }
+
+  #[test]
+  fn enter_keeps_the_match_and_reopening_offers_the_query_for_the_next_one() {
+    let mut app = App::default();
+    app.set_track_table(
+      vec![named("Alpha"), named("Beta"), named("Beta Two")],
+      crate::core::app::TrackTableContext::SavedTracks,
+    );
+    app.set_current_route_state(Some(ActiveBlock::TrackTable), Some(ActiveBlock::TrackTable));
+    open_find(&mut app);
+    type_line(&mut app, "beta");
+    handler(Key::Enter, &mut app);
+    assert_eq!(app.view.track_table_index, 1);
+
+    open_find(&mut app);
+    handler(Key::Enter, &mut app);
+
+    assert_eq!(app.view.track_table_index, 2);
   }
 }

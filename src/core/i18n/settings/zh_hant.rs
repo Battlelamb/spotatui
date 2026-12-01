@@ -402,5 +402,7 @@ pub const ZH_HANT: SettingsStrings = SettingsStrings {
   keys_open_link_from_clipboard_description: "開啟剪貼簿中的 Spotify 連結或 URI",
   keys_command_prompt_name: "命令列",
   keys_command_prompt_description: "開啟 : 命令列（play、seek 1:30、volume +5、sleep 30、focus queue 等；Tab 補全）",
+  keys_find_in_list_name: "在清單中尋找",
+  keys_find_in_list_description: "在目前歌曲清單、專輯、佇列或最近播放中尋找；上/下切換符合",
   ..EN
 };

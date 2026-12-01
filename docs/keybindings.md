@@ -74,6 +74,7 @@ key and its default from `UserConfig::new`. The five AI DJ keys live in the
 | Move the track list cursor to the playing track | `.` | `jump_to_playing_track` |
 | Open the Spotify link or URI in the clipboard | `O` | `open_link_from_clipboard` |
 | Open the `:` command line | `:` | `command_prompt` |
+| Find in the open list | `\` | `find_in_list` |
 
 Change the pin key in **Settings → Keybindings → Pin / Unpin Playlist** or with
 `keybindings.pin_playlist` in `config.yml`. Settings refuses a key already used
@@ -108,6 +109,14 @@ its argument, Enter runs it, and Esc closes it. Commands:
 | `source spotify\|local\|subsonic\|radio\|youtube\|qobuz` | Switch the browse source |
 | `device NAME` | Play on the first device whose name starts with NAME |
 | `recap`, `help`, `quit` (`q`) | Recap, the key list, leave (asks first) |
+
+### Find in list
+
+`\` opens find over the track list, album, queue or Recently Played you are
+in. The cursor jumps to the first row whose title, artists or album hold every
+typed word, as you type. `Up`/`Down` (or `Ctrl-p`/`Ctrl-n`) walk the matches,
+`Enter` keeps the row, and `Esc` puts the cursor back. Find offers the last
+query again, so `\` then `Enter` jumps to the next match.
 
 ### Sleep timer
 
@@ -171,7 +180,7 @@ keybindings:
 
 Every row in the tables above is a `keybindings:` entry: the config key names
 the action and the value is its new default. Use the tables as the full list of
-rebindable names — 47 actions, the 14 pane keys and the five AI DJ keys below.
+rebindable names — 48 actions, the 14 pane keys and the five AI DJ keys below.
 
 ### Key Format
 

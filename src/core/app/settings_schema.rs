@@ -1246,6 +1246,12 @@ impl App {
           value: SettingValue::Key(key_to_config_string(&self.user_config.keys.command_prompt)),
         },
         SettingItem {
+          id: "keys.find_in_list".to_string(),
+          name: strings.keys_find_in_list_name.to_string(),
+          description: strings.keys_find_in_list_description.to_string(),
+          value: SettingValue::Key(key_to_config_string(&self.user_config.keys.find_in_list)),
+        },
+        SettingItem {
           id: "keys.copy_song_url".to_string(),
           name: strings.keys_copy_song_url_name.to_string(),
           description: strings.keys_copy_song_url_description.to_string(),

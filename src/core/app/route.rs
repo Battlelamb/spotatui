@@ -126,6 +126,8 @@ pub enum InputContext {
   PlaylistTrackSearch,
   /// The `:` command line.
   Command,
+  /// Find in the open list.
+  FindInList,
 }
 
 #[derive(Clone, PartialEq, Debug)]

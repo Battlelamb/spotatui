@@ -64,6 +64,7 @@ pub fn draw_input_and_help_box(
     InputContext::SavedTrackSearch => app.strings().screens.search_liked,
     InputContext::GlobalSearch => app.strings().screens.search,
     InputContext::Command => app.strings().screens.command_line,
+    InputContext::FindInList => app.strings().screens.find_in_list,
   };
 
   let input = Paragraph::new(lines).scroll((0, scroll_offset)).block(

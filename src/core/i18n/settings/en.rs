@@ -234,6 +234,8 @@ pub const EN: SettingsStrings = SettingsStrings {
   keys_open_link_from_clipboard_description: "Open the Spotify link or URI in the clipboard",
   keys_command_prompt_name: "Command Line",
   keys_command_prompt_description: "Open the : command line (play, seek 1:30, volume +5, sleep 30, focus queue, …; Tab completes)",
+  keys_find_in_list_name: "Find in List",
+  keys_find_in_list_description: "Find a row in the open track list, album, queue or recently played; Up/Down walk the matches",
   keys_copy_song_url_name: "Copy Song URL",
   keys_copy_song_url_description: "Copy current song URL to clipboard",
   keys_copy_album_url_name: "Copy Album URL",

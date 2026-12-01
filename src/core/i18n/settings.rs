@@ -243,6 +243,8 @@ pub struct SettingsStrings {
   pub keys_open_link_from_clipboard_description: &'static str,
   pub keys_command_prompt_name: &'static str,
   pub keys_command_prompt_description: &'static str,
+  pub keys_find_in_list_name: &'static str,
+  pub keys_find_in_list_description: &'static str,
   pub keys_copy_song_url_name: &'static str,
   pub keys_copy_song_url_description: &'static str,
   pub keys_copy_album_url_name: &'static str,
@@ -832,6 +834,10 @@ impl SettingsStrings {
       "keys.command_prompt" => (
         self.keys_command_prompt_name,
         self.keys_command_prompt_description,
+      ),
+      "keys.find_in_list" => (
+        self.keys_find_in_list_name,
+        self.keys_find_in_list_description,
       ),
       "keys.copy_song_url" => (
         self.keys_copy_song_url_name,

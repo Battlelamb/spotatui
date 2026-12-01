@@ -944,6 +944,11 @@ fn every_typed_message_fills_its_placeholders_and_preserves_all_arguments() {
       ["9103"]
     );
     check!(
+      "status_app.find_no_match",
+      strings.status.app.find_no_match("SENTINEL_QUERY_中"),
+      ["SENTINEL_QUERY_中"]
+    );
+    check!(
       "status_app.device_not_found",
       strings.status.app.device_not_found("SENTINEL_NAME_中"),
       ["SENTINEL_NAME_中"]

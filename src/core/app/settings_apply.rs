@@ -864,6 +864,13 @@ impl App {
             }
           }
         }
+        "keys.find_in_list" => {
+          if let SettingValue::Key(v) = &setting.value {
+            if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {
+              self.user_config.keys.find_in_list = key;
+            }
+          }
+        }
         "keys.copy_song_url" => {
           if let SettingValue::Key(v) = &setting.value {
             if let Ok(key) = crate::core::user_config::parse_key_public(v.clone()) {
